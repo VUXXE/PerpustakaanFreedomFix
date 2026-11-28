@@ -77,11 +77,13 @@ public class DatabaseHelper {
                     "status VARCHAR(50) NOT NULL DEFAULT 'Active' CHECK(status IN ('Active', 'Suspended')), " +
                     "address TEXT, " +
                     "member_code VARCHAR(50) UNIQUE, " +
+                    "visitor_category VARCHAR(50) NOT NULL DEFAULT 'Umum' CHECK(visitor_category IN ('Mahasiswa', 'Peneliti', 'Wartawan', 'Akademisi', 'Umum')), " +
                     "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP" +
                     ");");
 
             executeIgnoreError(stmt, "ALTER TABLE users ADD COLUMN member_code VARCHAR(50) UNIQUE;");
             executeIgnoreError(stmt, "ALTER TABLE users ADD COLUMN address TEXT;");
+            executeIgnoreError(stmt, "ALTER TABLE users ADD COLUMN visitor_category VARCHAR(50) NOT NULL DEFAULT 'Umum';");
 
             // 2. BOOKS TABLE
             stmt.execute("CREATE TABLE IF NOT EXISTS books (" +
@@ -144,6 +146,18 @@ public class DatabaseHelper {
                     "value VARCHAR(255) NOT NULL" +
                     ");");
 
+            // 6. VISITS TABLE (Visitor Check-in)
+            stmt.execute("CREATE TABLE IF NOT EXISTS visits (" +
+                    "visit_id INT AUTO_INCREMENT PRIMARY KEY, " +
+                    "user_id INT NOT NULL, " +
+                    "member_code VARCHAR(50), " +
+                    "visitor_category VARCHAR(50) NOT NULL DEFAULT 'Umum' CHECK(visitor_category IN ('Mahasiswa', 'Peneliti', 'Wartawan', 'Akademisi', 'Umum')), " +
+                    "visit_date DATE NOT NULL, " +
+                    "check_in_time TIME NOT NULL, " +
+                    "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+                    "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE" +
+                    ");");
+
             // Helpful indexes for query performance (ignored if already exist)
             executeIgnoreError(stmt, "CREATE INDEX idx_tx_status_due ON transactions (status, due_date);");
             executeIgnoreError(stmt, "CREATE INDEX idx_tx_user ON transactions (user_id);");
@@ -151,6 +165,9 @@ public class DatabaseHelper {
             executeIgnoreError(stmt, "CREATE INDEX idx_books_isbn ON books (isbn);");
             executeIgnoreError(stmt, "CREATE INDEX idx_books_title ON books (title(191));");
             executeIgnoreError(stmt, "CREATE INDEX idx_fines_status ON fines (status);");
+            executeIgnoreError(stmt, "CREATE INDEX idx_visits_date ON visits (visit_date);");
+            executeIgnoreError(stmt, "CREATE INDEX idx_visits_category ON visits (visitor_category);");
+            executeIgnoreError(stmt, "CREATE INDEX idx_visits_user ON visits (user_id);");
 
             // Seed default settings if empty
             stmt.execute("INSERT IGNORE INTO settings (`key`, value) VALUES ('fine_rate', '5000');");
