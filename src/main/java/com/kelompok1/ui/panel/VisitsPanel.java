@@ -5,17 +5,12 @@ import com.kelompok1.model.User;
 import com.kelompok1.model.Visit;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
+import com.kelompok1.ui.MemberAutocompleteHelper;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -51,14 +46,11 @@ public class VisitsPanel extends JPanel {
     private JLabel lblPage;
     private String currentSearchQuery = null;
 
-    private final Timer debounceTimer;
-    private boolean suppressSuggest = false;
+    private MemberAutocompleteHelper.Controller autocompleteController;
 
     public VisitsPanel() {
         this.visitService = new VisitService();
         this.userService = new UserService();
-        this.debounceTimer = new Timer(150, null);
-        this.debounceTimer.setRepeats(false);
 
         setLayout(new BorderLayout());
         setBackground(UIManager.getColor("Panel.background"));
@@ -177,7 +169,10 @@ public class VisitsPanel extends JPanel {
         lblFeedback.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         formPanel.add(lblFeedback, gbc);
 
-        setupMemberAutocomplete();
+        autocompleteController = MemberAutocompleteHelper.attach(
+                txtMemberInput, comboCategory, lblMemberPreview,
+                visitService, userService, this::performCheckIn
+        );
 
         northWrapper.add(formPanel);
         northWrapper.add(Box.createVerticalStrut(12));
@@ -288,134 +283,6 @@ public class VisitsPanel extends JPanel {
         return card;
     }
 
-    private void setupMemberAutocomplete() {
-        JPopupMenu suggestPopup = new JPopupMenu();
-        JList<User> memberList = new JList<>();
-        memberList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        memberList.setCellRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                JLabel lbl = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof User u) {
-                    lbl.setText(u.getFullName() + " (" + u.getMemberCode() + ") — " + u.getVisitorCategory());
-                }
-                lbl.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-                return lbl;
-            }
-        });
-
-        JScrollPane scroll = new JScrollPane(memberList) {
-            @Override
-            public Dimension getPreferredSize() {
-                return new Dimension(Math.max(300, txtMemberInput.getWidth()), Math.min(180, memberList.getPreferredSize().height + 4));
-            }
-        };
-        scroll.setBorder(null);
-        suggestPopup.add(scroll);
-
-        Runnable applySelection = () -> {
-            User selected = memberList.getSelectedValue();
-            if (selected != null) {
-                suppressSuggest = true;
-                txtMemberInput.setText(selected.getMemberCode());
-                suppressSuggest = false;
-                comboCategory.setSelectedItem(selected.getVisitorCategory());
-                lblMemberPreview.setText("Anggota terdeteksi: " + selected.getFullName() + " (" + selected.getMemberCode() + ") • Status: " + selected.getStatus());
-                suggestPopup.setVisible(false);
-            }
-        };
-
-        memberList.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
-                applySelection.run();
-            }
-        });
-
-        memberList.addKeyListener(new KeyAdapter() {
-            @Override
-            public void keyPressed(KeyEvent e) {
-                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-                    applySelection.run();
-                    performCheckIn();
-                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
-                    suggestPopup.setVisible(false);
-                    txtMemberInput.requestFocusInWindow();
-                }
-            }
-        });
-
-        txtMemberInput.addActionListener(e -> {
-            suggestPopup.setVisible(false);
-            performCheckIn();
-        });
-
-        txtMemberInput.addKeyListener(new KeyAdapter() {
-            @Override
-            public void keyPressed(KeyEvent e) {
-                if (e.getKeyCode() == KeyEvent.VK_DOWN && suggestPopup.isVisible()) {
-                    memberList.requestFocusInWindow();
-                    if (memberList.getSelectedIndex() == -1 && memberList.getModel().getSize() > 0) {
-                        memberList.setSelectedIndex(0);
-                    }
-                }
-            }
-        });
-
-        txtMemberInput.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { onTextChanged(); }
-            @Override public void removeUpdate(DocumentEvent e) { onTextChanged(); }
-            @Override public void changedUpdate(DocumentEvent e) { onTextChanged(); }
-
-            private void onTextChanged() {
-                if (suppressSuggest) return;
-                String text = txtMemberInput.getText().trim();
-                debounceTimer.stop();
-                for (var al : debounceTimer.getActionListeners()) {
-                    debounceTimer.removeActionListener(al);
-                }
-                if (text.isEmpty()) {
-                    suggestPopup.setVisible(false);
-                    lblMemberPreview.setText("Siap menerima scan kartu anggota.");
-                    return;
-                }
-                debounceTimer.addActionListener(ev -> {
-                    SwingWorker<List<User>, Void> w = new SwingWorker<>() {
-                        User exact;
-                        @Override
-                        protected List<User> doInBackground() {
-                            exact = visitService.resolveMember(text);
-                            return userService.searchUsers(text, 1, 8);
-                        }
-                        @Override
-                        protected void done() {
-                            try {
-                                if (exact != null) {
-                                    comboCategory.setSelectedItem(exact.getVisitorCategory());
-                                    lblMemberPreview.setText("Anggota terdeteksi: " + exact.getFullName() + " (" + exact.getMemberCode() + ") • Kategori: " + exact.getVisitorCategory());
-                                } else {
-                                    lblMemberPreview.setText("Mencari anggota \"" + text + "\"...");
-                                }
-                                List<User> matches = get();
-                                if (matches.isEmpty() || exact != null) {
-                                    suggestPopup.setVisible(false);
-                                } else {
-                                    DefaultListModel<User> model = new DefaultListModel<>();
-                                    matches.forEach(model::addElement);
-                                    memberList.setModel(model);
-                                    suggestPopup.show(txtMemberInput, 0, txtMemberInput.getHeight());
-                                    txtMemberInput.requestFocusInWindow();
-                                }
-                            } catch (Exception ignored) {}
-                        }
-                    };
-                    w.execute();
-                });
-                debounceTimer.start();
-            }
-        });
-    }
-
     private void performCheckIn() {
         String input = txtMemberInput.getText().trim();
         String category = (String) comboCategory.getSelectedItem();
@@ -444,10 +311,7 @@ public class VisitsPanel extends JPanel {
                     if (res.success) {
                         lblFeedback.setForeground(DesignSystem.SUCCESS);
                         lblFeedback.setText("✓ " + res.message);
-                        suppressSuggest = true;
-                        txtMemberInput.setText("");
-                        suppressSuggest = false;
-                        lblMemberPreview.setText("Siap menerima scan kartu anggota berikutnya.");
+                        autocompleteController.clearInput("Siap menerima scan kartu anggota berikutnya.");
                         currentPage = 1;
                         loadVisitsData();
                     } else {
