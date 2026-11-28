@@ -610,6 +610,11 @@ public class ReportsPanel extends JPanel {
         // Show status dialog or glasspane if loading is slow
         JFrame parentFrame = (JFrame) SwingUtilities.getWindowAncestor(this);
         JDialog loadingDialog = new JDialog(parentFrame, "Menyiapkan Laporan", true);
+        loadingDialog.getRootPane().registerKeyboardAction(
+                e -> loadingDialog.dispose(),
+                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
         loadingDialog.setLayout(new BorderLayout());
         loadingDialog.setSize(250, 100);
         loadingDialog.setLocationRelativeTo(parentFrame);
@@ -652,6 +657,11 @@ public class ReportsPanel extends JPanel {
 
             JFrame parentFrame = (JFrame) SwingUtilities.getWindowAncestor(this);
             JDialog loadingDialog = new JDialog(parentFrame, "Mengekspor PDF", true);
+            loadingDialog.getRootPane().registerKeyboardAction(
+                    e -> loadingDialog.dispose(),
+                    KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                    JComponent.WHEN_IN_FOCUSED_WINDOW
+            );
             loadingDialog.setLayout(new BorderLayout());
             loadingDialog.setSize(250, 100);
             loadingDialog.setLocationRelativeTo(parentFrame);

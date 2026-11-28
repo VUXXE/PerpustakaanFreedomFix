@@ -34,7 +34,7 @@ public class MemberDashboard extends JFrame {
 
     public MemberDashboard(User user) {
         this.loggedInUser = user;
-        setTitle(DesignSystem.APP_TITLE + " — Anggota");
+        setTitle(DesignSystem.APP_TITLE + " - Anggota");
         setSize(1100, 750);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);

@@ -31,7 +31,7 @@ public class AdminDashboard extends JFrame {
 
     public AdminDashboard(User user) {
         this.loggedInUser = user;
-        setTitle(DesignSystem.APP_TITLE + " — Admin");
+        setTitle(DesignSystem.APP_TITLE + " - Admin");
         setSize(1300, 800);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
