@@ -26,7 +26,7 @@ public class RoomSlotPickerPanel extends JPanel {
 
     private static final Locale ID_LOCALE = Locale.forLanguageTag("id-ID");
     private static final DateTimeFormatter SHORT_DATE_FMT = DateTimeFormatter.ofPattern("d MMM", ID_LOCALE);
-    private static final DateTimeFormatter DAY_SHORT_FMT = DateTimeFormatter.ofPattern("EEE, d MMM", ID_LOCALE);
+    private static final DateTimeFormatter DAY_SHORT_FMT = DateTimeFormatter.ofPattern("EEE d", ID_LOCALE);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     private final RoomBookingService bookingService = new RoomBookingService();
@@ -100,7 +100,7 @@ public class RoomSlotPickerPanel extends JPanel {
         topBar.add(statusRow, BorderLayout.NORTH);
 
         // Date pills (Today + next 6 days = 7 days)
-        JPanel dateStrip = new JPanel(new GridLayout(1, 7, 6, 0));
+        JPanel dateStrip = new JPanel(new GridLayout(1, 7, 8, 0));
         dateStrip.setOpaque(false);
         ButtonGroup dateGroup = new ButtonGroup();
         LocalDate today = LocalDate.now();
@@ -109,19 +109,20 @@ public class RoomSlotPickerPanel extends JPanel {
             LocalDate d = today.plusDays(i);
             String label;
             if (i == 0) {
-                label = "Hari Ini (" + d.format(SHORT_DATE_FMT) + ")";
+                label = "Hari Ini";
             } else if (i == 1) {
-                label = "Besok (" + d.format(SHORT_DATE_FMT) + ")";
+                label = "Besok";
             } else {
                 label = d.format(DAY_SHORT_FMT);
             }
 
             JToggleButton btn = new JToggleButton(label);
-            btn.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
+            btn.setToolTipText(d.format(SHORT_DATE_FMT));
+            btn.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
             btn.setFocusPainted(false);
             btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             btn.putClientProperty(FlatClientProperties.STYLE,
-                    "arc: 10; margin: 6, 6, 6, 6; " +
+                    "arc: 10; margin: 8, 6, 8, 6; " +
                     "selectedBackground: #86000d; selectedForeground: #ffffff");
             if (i == 0) {
                 btn.setSelected(true);
@@ -142,7 +143,7 @@ public class RoomSlotPickerPanel extends JPanel {
         add(topBar, BorderLayout.NORTH);
 
         // Center: 10 hourly slots (08:00–18:00) in a 2x5 grid
-        JPanel slotGrid = new JPanel(new GridLayout(2, 5, 8, 8));
+        JPanel slotGrid = new JPanel(new GridLayout(2, 5, 10, 10));
         slotGrid.setOpaque(false);
 
         LocalTime t = RoomBookingService.OPEN_TIME;
@@ -157,21 +158,12 @@ public class RoomSlotPickerPanel extends JPanel {
         }
         add(slotGrid, BorderLayout.CENTER);
 
-        // Bottom: Selection summary + legend
-        JPanel bottomBar = new JPanel(new BorderLayout(12, 0));
-        bottomBar.setOpaque(false);
-
+        // Bottom: Selection summary
         lblSelectionSummary = new JLabel("Pilih 1–" + RoomBookingService.MAX_DURATION_HOURS + " slot jam tersedia di atas.");
         lblSelectionSummary.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         lblSelectionSummary.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-        bottomBar.add(lblSelectionSummary, BorderLayout.WEST);
-
-        JLabel lblLegend = new JLabel("Hijau/Putih: Tersedia  •  Merah: Dipilih  •  Abu: Terisi/Lewat");
-        lblLegend.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
-        lblLegend.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-        bottomBar.add(lblLegend, BorderLayout.EAST);
-
-        add(bottomBar, BorderLayout.SOUTH);
+        lblSelectionSummary.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        add(lblSelectionSummary, BorderLayout.SOUTH);
     }
 
     public void refreshAvailability() {
@@ -338,7 +330,7 @@ public class RoomSlotPickerPanel extends JPanel {
             this.slotEnd = slotEnd;
             setFocusPainted(false);
             setFont(DesignSystem.bodyFont(12f, Font.BOLD));
-            setPreferredSize(new Dimension(115, 48));
+            setPreferredSize(new Dimension(115, 56));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderWidth: 1");
         }
