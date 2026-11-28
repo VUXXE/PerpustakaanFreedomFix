@@ -1,6 +1,8 @@
 #NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
-#Sat Nov 28 21:19:33 WIB 2026
+#Sat Nov 28 21:21:42 WIB 2026
 opencv-4.9.0-1.5.10-linux-x86_64.jar>central=
+opencv-4.9.0-1.5.10-macosx-arm64.jar>central=
+opencv-4.9.0-1.5.10-macosx-x86_64.jar>central=
 opencv-4.9.0-1.5.10-windows-x86_64.jar>central=
 opencv-4.9.0-1.5.10.jar>central=
 opencv-4.9.0-1.5.10.pom>central=
