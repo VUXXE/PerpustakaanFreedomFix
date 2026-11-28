@@ -430,6 +430,10 @@ public class MembersPanel extends JPanel {
         loadUsersData(null);
     }
     
+    public void refreshData() {
+        loadUsersData(currentSearchQuery);
+    }
+
     public void setSearchQuery(String query) {
         this.currentSearchQuery = query;
         currentPage = 1;

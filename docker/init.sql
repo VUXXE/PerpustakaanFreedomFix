@@ -86,6 +86,24 @@ CREATE TABLE IF NOT EXISTS visits (
     INDEX idx_visits_user (user_id)
 );
 
+-- 7. DISCUSSION ROOM BOOKINGS TABLE (Capacity: 8 people)
+CREATE TABLE IF NOT EXISTS room_bookings (
+    booking_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    member_code VARCHAR(50),
+    room_name VARCHAR(100) NOT NULL DEFAULT 'Ruang Diskusi (Kapasitas 8 Orang)',
+    booking_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    participant_count INT NOT NULL DEFAULT 1 CHECK (participant_count BETWEEN 1 AND 8),
+    purpose VARCHAR(255),
+    status VARCHAR(30) NOT NULL DEFAULT 'Booked' CHECK(status IN ('Booked', 'In Use', 'Completed', 'Cancelled')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_room_bookings_date (booking_date, start_time, end_time),
+    INDEX idx_room_bookings_user (user_id)
+);
+
 -- Seed default settings
 INSERT IGNORE INTO settings (`key`, value) VALUES ('fine_rate', '5000');
 INSERT IGNORE INTO settings (`key`, value) VALUES ('borrow_duration', '7');

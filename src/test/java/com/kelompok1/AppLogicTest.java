@@ -8,6 +8,7 @@ import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
 import com.kelompok1.ui.CameraQrScanner;
+import com.kelompok1.ui.MemberDashboard;
 import com.kelompok1.ui.QrCodeHelper;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperReport;
@@ -98,12 +99,24 @@ class AppLogicTest {
     }
 
     @Test
-    void visitorsReportTemplateCompilesCleanly() throws Exception {
-        try (InputStream is = getClass().getResourceAsStream("/reports/visitors_report.jrxml")) {
-            assertNotNull(is, "visitors_report.jrxml should be on classpath");
-            JasperDesign design = JRXmlLoader.load(is);
-            JasperReport report = JasperCompileManager.compileReport(design);
-            assertNotNull(report);
+    void allReportTemplatesCompileCleanly() throws Exception {
+        String[] reportTemplates = {
+                "/reports/books_report.jrxml",
+                "/reports/members_report.jrxml",
+                "/reports/transactions_report.jrxml",
+                "/reports/fines_report.jrxml",
+                "/reports/visitors_report.jrxml",
+                "/reports/room_bookings_report.jrxml",
+                "/reports/transaction_receipt.jrxml",
+                "/reports/fine_receipt.jrxml"
+        };
+        for (String path : reportTemplates) {
+            try (InputStream is = getClass().getResourceAsStream(path)) {
+                assertNotNull(is, path + " should be on classpath");
+                JasperDesign design = JRXmlLoader.load(is);
+                JasperReport report = JasperCompileManager.compileReport(design);
+                assertNotNull(report, path + " should compile");
+            }
         }
     }
 
@@ -125,6 +138,19 @@ class AppLogicTest {
         assertNotNull(idCard);
         assertEquals(QrCodeHelper.ID_CARD_WIDTH, idCard.getWidth());
         assertEquals(QrCodeHelper.ID_CARD_HEIGHT, idCard.getHeight());
+
+        var scaledIcon = QrCodeHelper.createScaledIdCardIcon(user, 400);
+        assertNotNull(scaledIcon);
+        assertEquals(400, scaledIcon.getIconWidth());
+        assertEquals((QrCodeHelper.ID_CARD_HEIGHT * 400) / QrCodeHelper.ID_CARD_WIDTH, scaledIcon.getIconHeight());
+
+        MemberDashboard.MemberHomePanel homePanel = new MemberDashboard.MemberHomePanel(user);
+        assertNotNull(homePanel);
+        homePanel.refreshData();
+
+        MemberDashboard.DigitalIdCardPanel idCardPanel = new MemberDashboard.DigitalIdCardPanel(user);
+        assertNotNull(idCardPanel);
+        idCardPanel.refreshData();
     }
 
     @Test

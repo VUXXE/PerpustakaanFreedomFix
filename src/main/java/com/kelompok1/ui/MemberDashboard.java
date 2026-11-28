@@ -30,6 +30,7 @@ public class MemberDashboard extends JFrame {
     private MemberHomePanel homePanel;
     private SearchCatalogPanel catalogPanel;
     private MemberRoomBookingPanel roomPanel;
+    private DigitalIdCardPanel idCardPanel;
     private BorrowedBooksPanel borrowedPanel;
     private FinesLedgerPanel finesPanel;
     private MemberSettingsPanel settingsPanel;
@@ -74,9 +75,13 @@ public class MemberDashboard extends JFrame {
         mainContentPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 16, 16));
 
         // Initialize Panels
-        homePanel = new MemberHomePanel(loggedInUser);
+        homePanel = new MemberHomePanel(loggedInUser, () -> {
+            sidebar.setSelectedTab("IdCard");
+            onTabSelected("IdCard");
+        });
         catalogPanel = new SearchCatalogPanel();
         roomPanel = new MemberRoomBookingPanel(loggedInUser);
+        idCardPanel = new DigitalIdCardPanel(loggedInUser);
         borrowedPanel = new BorrowedBooksPanel(loggedInUser.getUserId());
         finesPanel = new FinesLedgerPanel(loggedInUser.getUserId());
         settingsPanel = new MemberSettingsPanel();
@@ -84,6 +89,7 @@ public class MemberDashboard extends JFrame {
         mainContentPanel.add(homePanel, "Dashboard");
         mainContentPanel.add(catalogPanel, "Catalog");
         mainContentPanel.add(roomPanel, "Room");
+        mainContentPanel.add(idCardPanel, "IdCard");
         mainContentPanel.add(borrowedPanel, "Borrowed");
         mainContentPanel.add(finesPanel, "Fines");
         mainContentPanel.add(settingsPanel, "Settings");
@@ -105,6 +111,8 @@ public class MemberDashboard extends JFrame {
             catalogPanel.refreshTable();
         } else if (tabName.equals("Room")) {
             roomPanel.refreshData();
+        } else if (tabName.equals("IdCard")) {
+            idCardPanel.refreshData();
         } else if (tabName.equals("Borrowed")) {
             borrowedPanel.refreshTable();
         } else if (tabName.equals("Fines")) {
@@ -133,6 +141,7 @@ public class MemberDashboard extends JFrame {
         private final SidebarNavButton btnDashboard;
         private final SidebarNavButton btnCatalog;
         private final SidebarNavButton btnRoom;
+        private final SidebarNavButton btnIdCard;
         private final SidebarNavButton btnBorrowed;
         private final SidebarNavButton btnFines;
         private final SidebarNavButton btnSettings;
@@ -179,16 +188,18 @@ public class MemberDashboard extends JFrame {
 
             // Nav buttons
             ButtonGroup group = new ButtonGroup();
-            btnDashboard = createNavButton("Beranda",       "Dashboard", IconType.HOME);
-            btnCatalog   = createNavButton("Katalog Buku",  "Catalog",   IconType.BOOK);
-            btnRoom      = createNavButton("Ruang Diskusi", "Room",      IconType.ROOM);
-            btnBorrowed  = createNavButton("Pinjaman Saya", "Borrowed",  IconType.TRANSACTION);
-            btnFines     = createNavButton("Tagihan Denda", "Fines",     IconType.FINE);
-            btnSettings  = createNavButton("Pengaturan",    "Settings",  IconType.SETTINGS);
+            btnDashboard = createNavButton("Beranda",         "Dashboard", IconType.HOME);
+            btnCatalog   = createNavButton("Katalog Buku",    "Catalog",   IconType.BOOK);
+            btnRoom      = createNavButton("Ruang Diskusi",   "Room",      IconType.ROOM);
+            btnIdCard    = createNavButton("ID Card Digital", "IdCard",    IconType.ID_CARD);
+            btnBorrowed  = createNavButton("Pinjaman Saya",   "Borrowed",  IconType.TRANSACTION);
+            btnFines     = createNavButton("Tagihan Denda",   "Fines",     IconType.FINE);
+            btnSettings  = createNavButton("Pengaturan",      "Settings",  IconType.SETTINGS);
 
             group.add(btnDashboard);
             group.add(btnCatalog);
             group.add(btnRoom);
+            group.add(btnIdCard);
             group.add(btnBorrowed);
             group.add(btnFines);
             group.add(btnSettings);
@@ -199,6 +210,8 @@ public class MemberDashboard extends JFrame {
             add(btnCatalog);
             add(Box.createVerticalStrut(8));
             add(btnRoom);
+            add(Box.createVerticalStrut(8));
+            add(btnIdCard);
             add(Box.createVerticalStrut(8));
             add(btnSettings);
             add(Box.createVerticalGlue());
@@ -250,13 +263,14 @@ public class MemberDashboard extends JFrame {
                 case "Dashboard" -> btnDashboard.setSelected(true);
                 case "Catalog"   -> btnCatalog.setSelected(true);
                 case "Room"      -> btnRoom.setSelected(true);
+                case "IdCard"    -> btnIdCard.setSelected(true);
                 case "Borrowed"  -> btnBorrowed.setSelected(true);
                 case "Fines"     -> btnFines.setSelected(true);
                 case "Settings"  -> btnSettings.setSelected(true);
             }
         }
 
-        private enum IconType { HOME, USERS, BOOK, ROOM, TRANSACTION, FINE, DOCUMENT, SETTINGS, LOGOUT }
+        private enum IconType { HOME, USERS, BOOK, ROOM, ID_CARD, TRANSACTION, FINE, DOCUMENT, SETTINGS, LOGOUT }
 
         private static class SidebarIcon implements Icon {
             private final IconType type;
@@ -296,6 +310,13 @@ public class MemberDashboard extends JFrame {
                         g2.drawLine(3, 8, 17, 8);
                         g2.drawLine(7, 2, 7, 5);
                         g2.drawLine(13, 2, 13, 5);
+                    }
+                    case ID_CARD -> {
+                        g2.drawRoundRect(2, 4, 16, 12, 3, 3);
+                        g2.drawOval(5, 7, 4, 4);
+                        g2.drawLine(11, 8, 15, 8);
+                        g2.drawLine(11, 11, 15, 11);
+                        g2.drawLine(5, 13, 9, 13);
                     }
                     case TRANSACTION -> {
                         g2.drawLine(3, 7, 15, 7);
@@ -382,23 +403,73 @@ public class MemberDashboard extends JFrame {
         }
     }
 
+    // ─── Shared Digital ID Card Preview Helpers ─────────────────────────────
+
+    private static JLabel createClickableCardPreviewLabel(Component owner, User user, float fontSize) {
+        JLabel label = new JLabel("Memuat ID Card Digital...", SwingConstants.CENTER);
+        label.setFont(DesignSystem.bodyFont(fontSize, Font.PLAIN));
+        label.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+        label.setHorizontalAlignment(SwingConstants.CENTER);
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        label.setToolTipText("Klik untuk memperbesar ID Card Digital");
+        label.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                QrCodeHelper.showMemberIdCardDialog(owner, user);
+            }
+        });
+        return label;
+    }
+
+    private static java.awt.image.BufferedImage renderIdCardPreview(User user, JLabel label, int previewWidth) {
+        if (label == null) {
+            return null;
+        }
+        if (user == null || user.getMemberCode() == null || user.getMemberCode().isBlank()) {
+            label.setIcon(null);
+            label.setText("Akun ini belum memiliki Kode Anggota.");
+            return null;
+        }
+        try {
+            java.awt.image.BufferedImage cardImage = QrCodeHelper.generateIdCardImage(user);
+            label.setText(null);
+            label.setIcon(QrCodeHelper.createScaledIdCardIcon(cardImage, previewWidth));
+            return cardImage;
+        } catch (Exception ex) {
+            label.setIcon(null);
+            label.setText("Gagal membuat ID Card Digital: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    private static void handleSaveIdCardPng(Component owner, User user, java.awt.image.BufferedImage cachedCardImage) {
+        if (cachedCardImage != null) {
+            QrCodeHelper.saveIdCardAsPng(owner, user, cachedCardImage);
+        } else {
+            QrCodeHelper.showMemberIdCardDialog(owner, user);
+        }
+    }
+
     // ─── Nested MemberHomePanel Class ────────────────────────────────────────
 
     public static class MemberHomePanel extends JPanel {
         private final User user;
-        private final TransactionService transactionService = new TransactionService();
-        private final FineService fineService = new FineService();
-        private final SettingsService settingsService = new SettingsService();
-
-        private JLabel lblActiveLoans;
-        private JLabel lblPendingFines;
-        private DefaultTableModel activeLoansTableModel;
+        private final Runnable openIdCardTabAction;
+        private JLabel homeCardPreviewLabel;
+        private JButton btnZoom;
+        private JButton btnSavePng;
+        private java.awt.image.BufferedImage cachedCardImage;
 
         public MemberHomePanel(User user) {
+            this(user, null);
+        }
+
+        public MemberHomePanel(User user, Runnable openIdCardTabAction) {
             this.user = user;
-            setLayout(new BorderLayout(0, 24));
+            this.openIdCardTabAction = openIdCardTabAction;
+            setLayout(new BorderLayout(0, 20));
             setBackground(DesignSystem.SURFACE);
-            setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
+            setBorder(BorderFactory.createEmptyBorder(20, 28, 20, 28));
 
             initComponents();
             refreshData();
@@ -410,34 +481,40 @@ public class MemberDashboard extends JFrame {
             welcomePanel.setOpaque(true);
             welcomePanel.setBackground(DesignSystem.PRIMARY);
             welcomePanel.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
-            welcomePanel.setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
+            welcomePanel.setBorder(BorderFactory.createEmptyBorder(22, 28, 22, 28));
 
             JPanel welcomeTextPanel = new JPanel();
             welcomeTextPanel.setLayout(new BoxLayout(welcomeTextPanel, BoxLayout.Y_AXIS));
             welcomeTextPanel.setOpaque(false);
 
             JLabel lblGreeting = new JLabel("Halo, " + user.getFullName() + "!");
-            lblGreeting.setFont(DesignSystem.displayFont(28f, Font.BOLD));
+            lblGreeting.setFont(DesignSystem.displayFont(26f, Font.BOLD));
             lblGreeting.setForeground(Color.WHITE);
             lblGreeting.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             String memberCode = user.getMemberCode() != null ? user.getMemberCode() : "-";
             String statusText = "Active".equalsIgnoreCase(user.getStatus()) ? "Aktif" : "Ditangguhkan";
             JLabel lblSubGreeting = new JLabel("Kode Anggota: " + memberCode + "  •  Status Akun: " + statusText);
-            lblSubGreeting.setFont(DesignSystem.bodyFont(14f, Font.PLAIN));
+            lblSubGreeting.setFont(DesignSystem.bodyFont(13.5f, Font.PLAIN));
             lblSubGreeting.setForeground(new Color(255, 255, 255, 220));
             lblSubGreeting.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             welcomeTextPanel.add(lblGreeting);
-            welcomeTextPanel.add(Box.createVerticalStrut(8));
+            welcomeTextPanel.add(Box.createVerticalStrut(6));
             welcomeTextPanel.add(lblSubGreeting);
 
-            JButton btnShowQr = new JButton("ID Card Digital");
+            JButton btnShowQr = new JButton("Buka ID Card");
             btnShowQr.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
             btnShowQr.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             btnShowQr.putClientProperty(FlatClientProperties.STYLE,
                     "background: #ffffff; foreground: #86000d; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 10; margin: 10, 16, 10, 16; font: bold");
-            btnShowQr.addActionListener(e -> QrCodeHelper.showMemberIdCardDialog(this, user));
+            btnShowQr.addActionListener(e -> {
+                if (openIdCardTabAction != null) {
+                    openIdCardTabAction.run();
+                } else {
+                    QrCodeHelper.showMemberIdCardDialog(this, user);
+                }
+            });
 
             JPanel qrBtnWrapper = new JPanel(new GridBagLayout());
             qrBtnWrapper.setOpaque(false);
@@ -448,17 +525,65 @@ public class MemberDashboard extends JFrame {
 
             add(welcomePanel, BorderLayout.NORTH);
 
-            // Facility & Policy Container
-            JPanel statsContainer = new JPanel(new GridLayout(1, 2, 24, 0));
+            // Middle row: Embedded Digital ID Card on the left + Facility/Policy stat cards on the right
+            JPanel middleGrid = new JPanel(new GridBagLayout());
+            middleGrid.setOpaque(false);
+            GridBagConstraints mgbc = new GridBagConstraints();
+            mgbc.fill = GridBagConstraints.BOTH;
+            mgbc.gridy = 0;
+            mgbc.weighty = 1.0;
+
+            JPanel idCardWidget = UIUtils.createCardPanel(new BorderLayout(0, 10));
+            idCardWidget.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+
+            JPanel idCardHeader = new JPanel(new BorderLayout());
+            idCardHeader.setOpaque(false);
+            JLabel lblCardTitle = new JLabel("ID Card Digital");
+            lblCardTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +2");
+            lblCardTitle.setForeground(DesignSystem.ON_SURFACE);
+            JLabel lblCardSub = new JLabel("Tunjukkan QR untuk check-in & ruang diskusi");
+            lblCardSub.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
+            lblCardSub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            JPanel idHeaderTexts = new JPanel();
+            idHeaderTexts.setLayout(new BoxLayout(idHeaderTexts, BoxLayout.Y_AXIS));
+            idHeaderTexts.setOpaque(false);
+            idHeaderTexts.add(lblCardTitle);
+            idHeaderTexts.add(lblCardSub);
+            idCardHeader.add(idHeaderTexts, BorderLayout.WEST);
+
+            homeCardPreviewLabel = createClickableCardPreviewLabel(this, user, 12.5f);
+
+            JPanel idActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            idActions.setOpaque(false);
+            btnZoom = new JButton("Perbesar");
+            DesignSystem.applySecondaryButton(btnZoom);
+            btnZoom.addActionListener(e -> QrCodeHelper.showMemberIdCardDialog(this, user));
+            btnSavePng = new JButton("Simpan PNG");
+            DesignSystem.applyPrimaryButton(btnSavePng);
+            btnSavePng.addActionListener(e -> handleSaveIdCardPng(this, user, cachedCardImage));
+            idActions.add(btnZoom);
+            idActions.add(btnSavePng);
+
+            idCardWidget.add(idCardHeader, BorderLayout.NORTH);
+            idCardWidget.add(homeCardPreviewLabel, BorderLayout.CENTER);
+            idCardWidget.add(idActions, BorderLayout.SOUTH);
+
+            mgbc.gridx = 0;
+            mgbc.weightx = 0.52;
+            mgbc.insets = new Insets(0, 0, 0, 16);
+            middleGrid.add(idCardWidget, mgbc);
+
+            // Right stacked stat cards
+            JPanel statsContainer = new JPanel(new GridLayout(2, 1, 0, 16));
             statsContainer.setOpaque(false);
 
             // Card 1: Open Access Policy
             JPanel cardOpenAccess = createStatCard("Layanan Perpustakaan (Open Access)", DesignSystem.PRIMARY);
             JLabel lblPolicy = new JLabel("Baca di Tempat");
-            lblPolicy.setFont(DesignSystem.displayFont(26f, Font.BOLD));
+            lblPolicy.setFont(DesignSystem.displayFont(22f, Font.BOLD));
             lblPolicy.setForeground(DesignSystem.ON_SURFACE);
             JLabel lblPolicySub = new JLabel("Tidak melayani peminjaman ke luar • Keanggotaan gratis seumur hidup");
-            lblPolicySub.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+            lblPolicySub.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
             lblPolicySub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
             cardOpenAccess.add(lblPolicy, BorderLayout.CENTER);
             cardOpenAccess.add(lblPolicySub, BorderLayout.SOUTH);
@@ -467,21 +592,26 @@ public class MemberDashboard extends JFrame {
             // Card 2: Facilities
             JPanel cardFacilities = createStatCard("Fasilitas Pengunjung", new Color(0x006619));
             JLabel lblFac = new JLabel("Wi-Fi Gratis & Ruang Diskusi");
-            lblFac.setFont(DesignSystem.displayFont(24f, Font.BOLD));
+            lblFac.setFont(DesignSystem.displayFont(22f, Font.BOLD));
             lblFac.setForeground(DesignSystem.ON_SURFACE);
             JLabel lblFacSub = new JLabel("Akses Wi-Fi gratis • Ruang diskusi berkapasitas 8 orang");
-            lblFacSub.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+            lblFacSub.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
             lblFacSub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
             cardFacilities.add(lblFac, BorderLayout.CENTER);
             cardFacilities.add(lblFacSub, BorderLayout.SOUTH);
             statsContainer.add(cardFacilities);
 
+            mgbc.gridx = 1;
+            mgbc.weightx = 0.48;
+            mgbc.insets = new Insets(0, 0, 0, 0);
+            middleGrid.add(statsContainer, mgbc);
+
             // Service Info Card
-            JPanel infoCard = UIUtils.createCardPanel(new BorderLayout(0, 12));
-            infoCard.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+            JPanel infoCard = UIUtils.createCardPanel(new BorderLayout(0, 10));
+            infoCard.setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
 
             JLabel lblInfoTitle = new JLabel("Informasi Layanan & Ketentuan Pengunjung");
-            lblInfoTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
+            lblInfoTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +2");
             infoCard.add(lblInfoTitle, BorderLayout.NORTH);
 
             JPanel infoList = new JPanel();
@@ -495,32 +625,32 @@ public class MemberDashboard extends JFrame {
             };
             for (String p : points) {
                 JLabel lbl = new JLabel("<html>" + p + "</html>");
-                lbl.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
+                lbl.setFont(DesignSystem.bodyFont(12.5f, Font.PLAIN));
                 lbl.setForeground(DesignSystem.ON_SURFACE);
-                lbl.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
+                lbl.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
                 infoList.add(lbl);
             }
             infoCard.add(infoList, BorderLayout.CENTER);
 
-            JPanel centerPanel = new JPanel(new BorderLayout(0, 24));
+            JPanel centerPanel = new JPanel(new BorderLayout(0, 18));
             centerPanel.setOpaque(false);
-            centerPanel.add(statsContainer, BorderLayout.NORTH);
-            centerPanel.add(infoCard, BorderLayout.CENTER);
+            centerPanel.add(middleGrid, BorderLayout.CENTER);
+            centerPanel.add(infoCard, BorderLayout.SOUTH);
 
             add(centerPanel, BorderLayout.CENTER);
         }
 
         private JPanel createStatCard(String title, Color accentColor) {
-            JPanel card = new JPanel(new BorderLayout(0, 12));
+            JPanel card = new JPanel(new BorderLayout(0, 8));
             card.setBackground(DesignSystem.SURFACE_CONTAINER_LOW);
             card.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
             card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 4, 0, 0, accentColor),
-                BorderFactory.createEmptyBorder(20, 24, 20, 24)
+                BorderFactory.createEmptyBorder(16, 20, 16, 20)
             ));
 
             JLabel lblTitle = new JLabel(title);
-            lblTitle.setFont(DesignSystem.bodyFont(14f, Font.PLAIN));
+            lblTitle.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
             lblTitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
             card.add(lblTitle, BorderLayout.NORTH);
 
@@ -528,7 +658,153 @@ public class MemberDashboard extends JFrame {
         }
 
         public void refreshData() {
-            // Open-access reading-only mode: no external loan/fine polling needed
+            cachedCardImage = renderIdCardPreview(user, homeCardPreviewLabel, 360);
+            boolean hasCard = cachedCardImage != null;
+            if (btnZoom != null) btnZoom.setEnabled(hasCard);
+            if (btnSavePng != null) btnSavePng.setEnabled(hasCard);
+        }
+    }
+
+    // ─── Nested DigitalIdCardPanel Class ─────────────────────────────────────
+
+    public static class DigitalIdCardPanel extends JPanel {
+        private final User user;
+        private JLabel cardPreviewLabel;
+        private JLabel feedbackLabel;
+        private JButton btnSavePng;
+        private JButton btnCopyCode;
+        private JButton btnZoom;
+        private java.awt.image.BufferedImage cachedCardImage;
+
+        public DigitalIdCardPanel(User user) {
+            this.user = user;
+            setLayout(new BorderLayout(0, 20));
+            setBackground(DesignSystem.SURFACE);
+            setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
+
+            initComponents();
+            refreshData();
+        }
+
+        private void initComponents() {
+            JPanel headerPanel = new JPanel();
+            headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
+            headerPanel.setOpaque(false);
+
+            JLabel title = new JLabel("ID Card Digital Anggota");
+            title.putClientProperty(FlatClientProperties.STYLE, "font: bold +6");
+            title.setForeground(DesignSystem.ON_SURFACE);
+            title.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JLabel subtitle = new JLabel("Tunjukkan QR Code ini saat check-in pengunjung atau saat memulai sesi ruang diskusi.");
+            subtitle.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
+            subtitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            headerPanel.add(title);
+            headerPanel.add(Box.createVerticalStrut(4));
+            headerPanel.add(subtitle);
+            add(headerPanel, BorderLayout.NORTH);
+
+            JPanel cardContainer = UIUtils.createCardPanel(new BorderLayout(0, 18));
+            cardContainer.setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
+
+            cardPreviewLabel = createClickableCardPreviewLabel(this, user, 14f);
+
+            JPanel metaStrip = new JPanel(new GridLayout(1, 3, 16, 0));
+            metaStrip.setOpaque(false);
+            String memberCode = user != null && user.getMemberCode() != null && !user.getMemberCode().isBlank()
+                    ? user.getMemberCode().trim() : "-";
+            String category = user != null && user.getVisitorCategory() != null && !user.getVisitorCategory().isBlank()
+                    ? user.getVisitorCategory().trim() : "Umum";
+            String statusText = user != null && "Active".equalsIgnoreCase(user.getStatus()) ? "Aktif" : "Ditangguhkan";
+
+            metaStrip.add(createMetaTile("Kode Anggota", memberCode));
+            metaStrip.add(createMetaTile("Kategori Pengunjung", category));
+            metaStrip.add(createMetaTile("Masa Berlaku & Status", statusText + " (Seumur Hidup)"));
+
+            JPanel actionsRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+            actionsRow.setOpaque(false);
+
+            btnSavePng = new JButton("Simpan ID Card (PNG)");
+            DesignSystem.applyPrimaryButton(btnSavePng);
+            btnSavePng.addActionListener(e -> handleSaveIdCardPng(this, user, cachedCardImage));
+
+            btnCopyCode = new JButton("Salin Kode Anggota");
+            DesignSystem.applySecondaryButton(btnCopyCode);
+            btnCopyCode.addActionListener(e -> copyMemberCode());
+
+            btnZoom = new JButton("Perbesar");
+            DesignSystem.applySecondaryButton(btnZoom);
+            btnZoom.addActionListener(e -> QrCodeHelper.showMemberIdCardDialog(this, user));
+
+            actionsRow.add(btnSavePng);
+            actionsRow.add(btnCopyCode);
+            actionsRow.add(btnZoom);
+
+            feedbackLabel = new JLabel(" ", SwingConstants.CENTER);
+            feedbackLabel.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+            feedbackLabel.setForeground(DesignSystem.SUCCESS);
+
+            JPanel bottomPanel = new JPanel();
+            bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
+            bottomPanel.setOpaque(false);
+            metaStrip.setAlignmentX(Component.CENTER_ALIGNMENT);
+            actionsRow.setAlignmentX(Component.CENTER_ALIGNMENT);
+            feedbackLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            bottomPanel.add(metaStrip);
+            bottomPanel.add(Box.createVerticalStrut(18));
+            bottomPanel.add(actionsRow);
+            bottomPanel.add(Box.createVerticalStrut(8));
+            bottomPanel.add(feedbackLabel);
+
+            cardContainer.add(cardPreviewLabel, BorderLayout.CENTER);
+            cardContainer.add(bottomPanel, BorderLayout.SOUTH);
+
+            JPanel centerWrapper = new JPanel(new GridBagLayout());
+            centerWrapper.setOpaque(false);
+            centerWrapper.add(cardContainer);
+            add(centerWrapper, BorderLayout.CENTER);
+        }
+
+        private JPanel createMetaTile(String label, String value) {
+            JPanel tile = new JPanel(new BorderLayout(0, 4));
+            tile.setBackground(DesignSystem.SURFACE_CONTAINER_LOW);
+            tile.putClientProperty(FlatClientProperties.STYLE, "arc: 10");
+            tile.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+
+            JLabel lblKey = new JLabel(label);
+            lblKey.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+            lblKey.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+
+            JLabel lblVal = new JLabel(value);
+            lblVal.setFont(DesignSystem.bodyFont(13f, Font.BOLD));
+            lblVal.setForeground(DesignSystem.ON_SURFACE);
+
+            tile.add(lblKey, BorderLayout.NORTH);
+            tile.add(lblVal, BorderLayout.CENTER);
+            return tile;
+        }
+
+        private void copyMemberCode() {
+            if (user == null || user.getMemberCode() == null || user.getMemberCode().isBlank()) {
+                feedbackLabel.setForeground(DesignSystem.ERROR);
+                feedbackLabel.setText("Kode anggota tidak tersedia untuk disalin.");
+                return;
+            }
+            String code = user.getMemberCode().trim();
+            java.awt.datatransfer.StringSelection selection = new java.awt.datatransfer.StringSelection(code);
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
+            feedbackLabel.setForeground(DesignSystem.SUCCESS);
+            feedbackLabel.setText("Kode anggota " + code + " berhasil disalin ke clipboard.");
+        }
+
+        public void refreshData() {
+            cachedCardImage = renderIdCardPreview(user, cardPreviewLabel, 540);
+            boolean hasCard = cachedCardImage != null;
+            btnSavePng.setEnabled(hasCard);
+            btnCopyCode.setEnabled(hasCard);
+            btnZoom.setEnabled(hasCard);
         }
     }
 

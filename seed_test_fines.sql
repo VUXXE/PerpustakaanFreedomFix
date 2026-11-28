@@ -6,39 +6,46 @@
 -- Step 1: Make some existing 'Issued' transactions overdue
 -- (set due_date to 5, 10, 15 days ago respectively)
 UPDATE transactions
-SET due_date = CAST(DATE_SUB(CURDATE(), INTERVAL 5 DAY) AS CHAR)
+SET due_date = DATE_SUB(CURDATE(), INTERVAL 5 DAY)
 WHERE transaction_id = (
-    SELECT transaction_id FROM transactions WHERE status = 'Issued'
-    ORDER BY transaction_id ASC LIMIT 1 OFFSET 0
+    SELECT transaction_id FROM (
+        SELECT transaction_id FROM transactions WHERE status = 'Issued'
+        ORDER BY transaction_id ASC LIMIT 1 OFFSET 0
+    ) sub
 );
 
 UPDATE transactions
-SET due_date = CAST(DATE_SUB(CURDATE(), INTERVAL 10 DAY) AS CHAR)
+SET due_date = DATE_SUB(CURDATE(), INTERVAL 10 DAY)
 WHERE transaction_id = (
-    SELECT transaction_id FROM transactions WHERE status = 'Issued'
-    ORDER BY transaction_id ASC LIMIT 1 OFFSET 1
+    SELECT transaction_id FROM (
+        SELECT transaction_id FROM transactions WHERE status = 'Issued'
+        ORDER BY transaction_id ASC LIMIT 1 OFFSET 1
+    ) sub
 );
 
 UPDATE transactions
-SET due_date = CAST(DATE_SUB(CURDATE(), INTERVAL 15 DAY) AS CHAR)
+SET due_date = DATE_SUB(CURDATE(), INTERVAL 15 DAY)
 WHERE transaction_id = (
-    SELECT transaction_id FROM transactions WHERE status = 'Issued'
-    ORDER BY transaction_id ASC LIMIT 1 OFFSET 2
+    SELECT transaction_id FROM (
+        SELECT transaction_id FROM transactions WHERE status = 'Issued'
+        ORDER BY transaction_id ASC LIMIT 1 OFFSET 2
+    ) sub
 );
 
 -- Step 2: Insert fines for all overdue 'Issued' transactions
 -- Uses fine_rate from settings (default: 5000/day)
-INSERT INTO fines (transaction_id, amount)
+INSERT INTO fines (transaction_id, amount, fine_type)
 SELECT
     t.transaction_id,
-    DATEDIFF(CURDATE(), CAST(t.due_date AS DATE)) *
+    DATEDIFF(CURDATE(), t.due_date) *
     COALESCE(
         (SELECT CAST(value AS DECIMAL(10,2)) FROM settings WHERE `key` = 'fine_rate'),
         5000.0
-    )
+    ),
+    'Overdue'
 FROM transactions t
 WHERE t.status = 'Issued'
-  AND CURDATE() > CAST(t.due_date AS DATE)
+  AND CURDATE() > t.due_date
 ON DUPLICATE KEY UPDATE
     amount = VALUES(amount),
     updated_at = CURRENT_TIMESTAMP;

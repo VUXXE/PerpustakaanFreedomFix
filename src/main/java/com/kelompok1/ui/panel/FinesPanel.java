@@ -371,6 +371,10 @@ public class FinesPanel extends JPanel {
         finesTable.clearSelection();
     }
     
+    public void refreshData() {
+        loadFinesData(currentSearchQuery);
+    }
+
     public void setSearchQuery(String query) {
         this.currentSearchQuery = query;
         currentPage = 1;
