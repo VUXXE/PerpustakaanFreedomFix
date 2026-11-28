@@ -59,11 +59,13 @@ public class DiscussionRoomPanel extends JPanel {
     private JLabel lblMemberPreview;
     private MemberAutocompleteHelper.Controller autocomplete;
     private JTextField txtDate;
-    private JComboBox<String> comboStartTime;
-    private JComboBox<String> comboEndTime;
     private JComboBox<String> comboInitialStatus;
     private JSpinner spinParticipants;
     private JTextField txtPurpose;
+    private final List<AdminSlotButton> adminSlotButtons = new ArrayList<>();
+    private List<RoomBooking> currentAdminDateBookings = new ArrayList<>();
+    private LocalTime adminSelStart = null;
+    private LocalTime adminSelEnd = null;
     private JLabel lblDayConflicts;
     private JLabel lblAdminFeedback;
     private JButton btnAdminReserve;
@@ -120,7 +122,6 @@ public class DiscussionRoomPanel extends JPanel {
         lblRoomStatusBadge.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
         lblRoomStatusBadge.setOpaque(true);
         lblRoomStatusBadge.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
-        lblRoomStatusBadge.putClientProperty(FlatClientProperties.STYLE, "arc: 10");
 
         lblRoomStatusDetail = new JLabel("");
         lblRoomStatusDetail.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
@@ -163,8 +164,12 @@ public class DiscussionRoomPanel extends JPanel {
 
         JPanel rightControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rightControls.setOpaque(false);
-        comboFilter = new JComboBox<>(new String[]{"Hari Ini", "Mendatang", "Semua"});
+        comboFilter = new JComboBox<>(new String[]{"Mendatang (Aktif)", "Hari Ini", "Semua"});
         comboFilter.addActionListener(e -> loadBookings());
+
+        JButton btnRefresh = new JButton("Refresh");
+        DesignSystem.applySecondaryButton(btnRefresh);
+        btnRefresh.addActionListener(e -> refreshAll());
 
         btnStartUse = new JButton("Mulai Pakai");
         DesignSystem.applySecondaryButton(btnStartUse);
@@ -183,6 +188,7 @@ public class DiscussionRoomPanel extends JPanel {
 
         rightControls.add(new JLabel("Filter:"));
         rightControls.add(comboFilter);
+        rightControls.add(btnRefresh);
         rightControls.add(btnStartUse);
         rightControls.add(btnComplete);
         rightControls.add(btnCancel);
@@ -254,19 +260,21 @@ public class DiscussionRoomPanel extends JPanel {
         // Row 1: Labels
         gbc.gridy = 1; gbc.gridwidth = 1;
         gbc.insets = new Insets(10, 6, 0, 6);
-        gbc.gridx = 0; gbc.weightx = 0.35; card.add(fieldLabel("Kode / ID Anggota*"), gbc);
-        gbc.gridx = 1; gbc.weightx = 0.25; card.add(fieldLabel("Tanggal (YYYY-MM-DD)*"), gbc);
-        gbc.gridx = 2; gbc.weightx = 0.20; card.add(fieldLabel("Jam Mulai"), gbc);
-        gbc.gridx = 3; gbc.weightx = 0.20; card.add(fieldLabel("Jam Selesai"), gbc);
+        gbc.gridx = 0; gbc.weightx = 0.40; card.add(fieldLabel("Kode / ID Anggota*"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.35; card.add(fieldLabel("Tanggal (YYYY-MM-DD)*"), gbc);
+        gbc.gridx = 2; gbc.weightx = 0.25; card.add(fieldLabel("Status Awal"), gbc);
 
-        // Row 2: Member + Date + Start + End
+        // Row 2: Member + Date + Initial Status
         txtMemberInput = UIUtils.createFormTextField("Scan QR atau ketik Kode/Nama Anggota");
         int tfHeight = txtMemberInput.getPreferredSize().height;
 
         JPanel datePanel = new JPanel(new BorderLayout(4, 0));
         datePanel.setOpaque(false);
         txtDate = UIUtils.createFormTextField("YYYY-MM-DD");
-        txtDate.setText(LocalDate.now().toString());
+        LocalDate defaultDate = LocalTime.now().isAfter(RoomBookingService.CLOSE_TIME)
+                ? LocalDate.now().plusDays(1)
+                : LocalDate.now();
+        txtDate.setText(defaultDate.toString());
         txtDate.addActionListener(e -> refreshDayConflicts());
 
         JPanel quickDateBtns = new JPanel(new GridLayout(1, 2, 4, 0));
@@ -288,63 +296,78 @@ public class DiscussionRoomPanel extends JPanel {
         datePanel.add(txtDate, BorderLayout.CENTER);
         datePanel.add(quickDateBtns, BorderLayout.EAST);
 
-        comboStartTime = new JComboBox<>(START_SLOTS);
-        comboStartTime.setSelectedItem("09:00");
-        comboStartTime.setPreferredSize(new Dimension(110, tfHeight));
-
-        comboEndTime = new JComboBox<>(END_SLOTS);
-        comboEndTime.setSelectedItem("11:00");
-        comboEndTime.setPreferredSize(new Dimension(110, tfHeight));
-
-        gbc.gridy = 2;
-        gbc.insets = new Insets(2, 6, 4, 6);
-        gbc.gridx = 0; gbc.weightx = 0.35; card.add(txtMemberInput, gbc);
-        gbc.gridx = 1; gbc.weightx = 0.25; card.add(datePanel, gbc);
-        gbc.gridx = 2; gbc.weightx = 0.20; card.add(comboStartTime, gbc);
-        gbc.gridx = 3; gbc.weightx = 0.20; card.add(comboEndTime, gbc);
-
-        // Row 3: Labels for Purpose, Participants, Initial Status
-        gbc.gridy = 3;
-        gbc.insets = new Insets(10, 6, 0, 6);
-        gbc.gridx = 0; gbc.weightx = 0.35; card.add(fieldLabel("Keperluan / Keterangan"), gbc);
-        gbc.gridx = 1; gbc.weightx = 0.25; card.add(fieldLabel("Status Awal"), gbc);
-        gbc.gridx = 2; gbc.weightx = 0.20; card.add(fieldLabel("Peserta (1–8)"), gbc);
-        gbc.gridx = 3; gbc.weightx = 0.20; card.add(new JLabel(" "), gbc);
-
-        // Row 4: Fields
-        txtPurpose = UIUtils.createFormTextField("Contoh: Rapat kelompok / Kegiatan literasi");
         comboInitialStatus = new JComboBox<>(new String[]{"Terjadwal (Booked)", "Langsung Dipakai (In Use)"});
         comboInitialStatus.setPreferredSize(new Dimension(180, tfHeight));
 
+        gbc.gridy = 2;
+        gbc.insets = new Insets(2, 6, 4, 6);
+        gbc.gridx = 0; gbc.weightx = 0.40; card.add(txtMemberInput, gbc);
+        gbc.gridx = 1; gbc.weightx = 0.35; card.add(datePanel, gbc);
+        gbc.gridx = 2; gbc.weightx = 0.25; card.add(comboInitialStatus, gbc);
+
+        // Row 3: Labels for Purpose, Participants, Action
+        gbc.gridy = 3;
+        gbc.insets = new Insets(10, 6, 0, 6);
+        gbc.gridx = 0; gbc.weightx = 0.40; card.add(fieldLabel("Keperluan / Keterangan"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.35; card.add(fieldLabel("Jumlah Peserta (1–8)"), gbc);
+        gbc.gridx = 2; gbc.weightx = 0.25; card.add(new JLabel(" "), gbc);
+
+        // Row 4: Fields
+        txtPurpose = UIUtils.createFormTextField("Contoh: Rapat kelompok / Kegiatan literasi");
         spinParticipants = new JSpinner(new SpinnerNumberModel(4, 1, RoomBooking.MAX_CAPACITY, 1));
         spinParticipants.setPreferredSize(new Dimension(90, tfHeight));
 
         btnAdminReserve = new JButton("Simpan Reservasi");
         DesignSystem.applyPrimaryButton(btnAdminReserve);
         btnAdminReserve.setPreferredSize(new Dimension(160, tfHeight));
+        btnAdminReserve.setEnabled(false);
         btnAdminReserve.addActionListener(e -> performAdminBooking());
 
         gbc.gridy = 4;
         gbc.insets = new Insets(2, 6, 4, 6);
-        gbc.gridx = 0; gbc.weightx = 0.35; card.add(txtPurpose, gbc);
-        gbc.gridx = 1; gbc.weightx = 0.25; card.add(comboInitialStatus, gbc);
-        gbc.gridx = 2; gbc.weightx = 0.20; card.add(spinParticipants, gbc);
-        gbc.gridx = 3; gbc.weightx = 0.20; card.add(btnAdminReserve, gbc);
+        gbc.gridx = 0; gbc.weightx = 0.40; card.add(txtPurpose, gbc);
+        gbc.gridx = 1; gbc.weightx = 0.35; card.add(spinParticipants, gbc);
+        gbc.gridx = 2; gbc.weightx = 0.25; card.add(btnAdminReserve, gbc);
 
         // Row 5: Member preview
-        gbc.gridy = 5; gbc.gridx = 0; gbc.gridwidth = 4; gbc.weightx = 1.0;
+        gbc.gridy = 5; gbc.gridx = 0; gbc.gridwidth = 3; gbc.weightx = 1.0;
         gbc.insets = new Insets(6, 6, 0, 6);
         lblMemberPreview = new JLabel("Siap menerima kode anggota pemesan.");
         lblMemberPreview.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
         lblMemberPreview.setForeground(DesignSystem.ON_SURFACE_VARIANT);
         card.add(lblMemberPreview, gbc);
 
-        // Row 6: Conflict summary on selected date
+        // Row 6: Interactive Admin Timeline Strip (08:00–18:00)
         gbc.gridy = 6;
+        gbc.insets = new Insets(10, 6, 4, 6);
+        JPanel timelineWrapper = new JPanel(new BorderLayout(0, 6));
+        timelineWrapper.setOpaque(false);
+
+        JLabel lblTimelineHint = new JLabel("Pilih Slot Interaktif (klik jam mulai & jam selesai — bebas durasi, atau atur via dropdown):");
+        lblTimelineHint.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
+        lblTimelineHint.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+        timelineWrapper.add(lblTimelineHint, BorderLayout.NORTH);
+
+        JPanel timelineGrid = new JPanel(new GridLayout(2, 5, 8, 8));
+        timelineGrid.setOpaque(false);
+        LocalTime t = RoomBookingService.OPEN_TIME;
+        while (t.isBefore(RoomBookingService.CLOSE_TIME)) {
+            LocalTime sStart = t;
+            LocalTime sEnd = t.plusHours(1);
+            AdminSlotButton slotBtn = new AdminSlotButton(sStart, sEnd);
+            slotBtn.addActionListener(e -> handleAdminSlotClick(sStart, sEnd));
+            adminSlotButtons.add(slotBtn);
+            timelineGrid.add(slotBtn);
+            t = sEnd;
+        }
+        timelineWrapper.add(timelineGrid, BorderLayout.CENTER);
+
         lblDayConflicts = new JLabel("Memeriksa jadwal terisi pada tanggal dipilih...");
         lblDayConflicts.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
         lblDayConflicts.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-        card.add(lblDayConflicts, gbc);
+        timelineWrapper.add(lblDayConflicts, BorderLayout.SOUTH);
+
+        card.add(timelineWrapper, gbc);
 
         // Row 7: Feedback
         gbc.gridy = 7;
@@ -426,8 +449,13 @@ public class DiscussionRoomPanel extends JPanel {
             return;
         }
 
-        LocalTime start = LocalTime.parse((String) comboStartTime.getSelectedItem());
-        LocalTime end = LocalTime.parse((String) comboEndTime.getSelectedItem());
+        LocalTime start = adminSelStart;
+        LocalTime end = adminSelEnd;
+        if (start == null || end == null || !end.isAfter(start)) {
+            lblAdminFeedback.setForeground(DesignSystem.ERROR);
+            lblAdminFeedback.setText("✕ Pilih slot waktu pada grid di bawah terlebih dahulu.");
+            return;
+        }
         int participants = (Integer) spinParticipants.getValue();
         String purpose = txtPurpose.getText().trim();
         String initialStatus = comboInitialStatus.getSelectedIndex() == 1 ? "In Use" : "Booked";
@@ -453,11 +481,14 @@ public class DiscussionRoomPanel extends JPanel {
                             autocomplete.clearInput("Siap menerima kode anggota pemesan.");
                         }
                         txtPurpose.setText("");
+                        adminSelStart = null;
+                        adminSelEnd = null;
                         loadBookings();
                         refreshDayConflicts();
                     } else {
                         lblAdminFeedback.setForeground(DesignSystem.ERROR);
                         lblAdminFeedback.setText("✕ " + res.message);
+                        btnAdminReserve.setEnabled(adminSelStart != null && adminSelEnd != null);
                     }
                 } catch (Exception ex) {
                     lblAdminFeedback.setForeground(DesignSystem.ERROR);
@@ -466,6 +497,60 @@ public class DiscussionRoomPanel extends JPanel {
             }
         };
         worker.execute();
+    }
+
+    private void handleAdminSlotClick(LocalTime clickedStart, LocalTime clickedEnd) {
+        if (RoomBookingService.findBlockingBooking(clickedStart, currentAdminDateBookings) != null) {
+            return;
+        }
+        if (adminSelStart == null || adminSelEnd == null) {
+            adminSelStart = clickedStart;
+            adminSelEnd = clickedEnd;
+        } else if (clickedStart.equals(adminSelStart) && clickedEnd.equals(adminSelEnd)) {
+            adminSelStart = null;
+            adminSelEnd = null;
+        } else {
+            LocalTime candStart = clickedStart.isBefore(adminSelStart) ? clickedStart : adminSelStart;
+            LocalTime candEnd = clickedEnd.isAfter(adminSelEnd) ? clickedEnd : adminSelEnd;
+            if (isAdminRangeFree(candStart, candEnd)) {
+                adminSelStart = candStart;
+                adminSelEnd = candEnd;
+            } else {
+                adminSelStart = clickedStart;
+                adminSelEnd = clickedEnd;
+            }
+        }
+        updateAdminSlotVisuals();
+    }
+
+    private boolean isAdminRangeFree(LocalTime start, LocalTime end) {
+        LocalTime t = start;
+        while (t.isBefore(end)) {
+            if (RoomBookingService.findBlockingBooking(t, currentAdminDateBookings) != null) {
+                return false;
+            }
+            t = t.plusHours(1);
+        }
+        return true;
+    }
+
+    private void updateAdminSlotVisuals() {
+        for (AdminSlotButton btn : adminSlotButtons) {
+            RoomBooking blocking = RoomBookingService.findBlockingBooking(btn.slotStart, currentAdminDateBookings);
+            boolean selected = adminSelStart != null && adminSelEnd != null
+                    && !btn.slotStart.isBefore(adminSelStart)
+                    && btn.slotStart.isBefore(adminSelEnd)
+                    && adminSelEnd.isAfter(adminSelStart);
+            btn.updateState(blocking, selected);
+        }
+        if (btnAdminReserve != null) {
+            btnAdminReserve.setEnabled(adminSelStart != null && adminSelEnd != null);
+        }
+    }
+
+    public void refreshAll() {
+        loadBookings();
+        refreshDayConflicts();
     }
 
     private void refreshDayConflicts() {
@@ -486,12 +571,13 @@ public class DiscussionRoomPanel extends JPanel {
             @Override
             protected void done() {
                 try {
-                    List<RoomBooking> list = get();
-                    if (list.isEmpty()) {
+                    currentAdminDateBookings = get();
+                    updateAdminSlotVisuals();
+                    if (currentAdminDateBookings.isEmpty()) {
                         lblDayConflicts.setForeground(DesignSystem.SUCCESS);
                         lblDayConflicts.setText("Jadwal pada " + date + ": Semua jam (08:00–18:00) tersedia.");
                     } else {
-                        String summary = list.stream()
+                        String summary = currentAdminDateBookings.stream()
                                 .map(b -> b.getStartTime() + "–" + b.getEndTime() + " (" + b.getBookerName() + ")")
                                 .collect(Collectors.joining(", "));
                         lblDayConflicts.setForeground(DesignSystem.PRIMARY);
@@ -537,8 +623,8 @@ public class DiscussionRoomPanel extends JPanel {
 
         int idx = comboFilter != null ? comboFilter.getSelectedIndex() : 0;
         String filter = switch (idx) {
-            case 0 -> "Today";
-            case 1 -> "Upcoming";
+            case 0 -> "Upcoming";
+            case 1 -> "Today";
             default -> "All";
         };
 
@@ -600,6 +686,45 @@ public class DiscussionRoomPanel extends JPanel {
         ScheduleLoadResult(List<RoomBooking> rows, RoomBookingService.RoomStatusSnapshot status) {
             this.rows = rows;
             this.status = status;
+        }
+    }
+
+    private static class AdminSlotButton extends JButton {
+        final LocalTime slotStart;
+        final LocalTime slotEnd;
+
+        AdminSlotButton(LocalTime slotStart, LocalTime slotEnd) {
+            this.slotStart = slotStart;
+            this.slotEnd = slotEnd;
+            setFocusPainted(false);
+            setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
+            setPreferredSize(new Dimension(110, 48));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderWidth: 1");
+        }
+
+        void updateState(RoomBooking blocking, boolean selected) {
+            String range = String.format("%02d:00–%02d:00", slotStart.getHour(), slotEnd.getHour());
+            if (blocking != null) {
+                setEnabled(false);
+                String shortName = blocking.getBookerName() != null ? blocking.getBookerName().split("\\s+")[0] : "Terisi";
+                setText("<html><center>" + range + "<br><span style='font-size:9px;font-weight:normal'>" + shortName + "</span></center></html>");
+                setBackground(new Color(0xF1F3F4));
+                setForeground(new Color(0x9AA0A6));
+                setToolTipText("Terisi oleh " + blocking.getBookerName() + " (" + blocking.getPurpose() + ")");
+            } else if (selected) {
+                setEnabled(true);
+                setText("<html><center>" + range + "<br><span style='font-size:9px'>Dipilih ✓</span></center></html>");
+                setBackground(DesignSystem.PRIMARY);
+                setForeground(Color.WHITE);
+                setToolTipText("Slot dipilih: " + range);
+            } else {
+                setEnabled(true);
+                setText("<html><center>" + range + "<br><span style='font-size:9px;color:#006619'>Kosong</span></center></html>");
+                setBackground(Color.WHITE);
+                setForeground(DesignSystem.ON_SURFACE);
+                setToolTipText("Klik untuk memilih " + range);
+            }
         }
     }
 }

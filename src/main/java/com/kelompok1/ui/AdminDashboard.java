@@ -45,11 +45,22 @@ public class AdminDashboard extends JFrame {
         // ═══════════════════════════════════════
         //  SIDEBAR (WEST)
         // ═══════════════════════════════════════
+        MembersPanel membersPanel = new MembersPanel();
+        BooksPanel booksPanel = new BooksPanel();
+        TransactionsPanel transactionsPanel = new TransactionsPanel();
+        VisitsPanel visitsPanel = new VisitsPanel();
+        DiscussionRoomPanel discussionRoomPanel = new DiscussionRoomPanel();
+        FinesPanel finesPanel = new FinesPanel();
+        ReportsPanel reportsPanel = new ReportsPanel();
+
         SidebarPanel sidebar = new SidebarPanel(loggedInUser, new SidebarListener() {
             @Override
             public void onTabSelected(String tabName) {
                 cardLayout.show(mainContent, tabName);
                 activeCard = tabName;
+                if ("DiscussionRoom".equals(tabName)) {
+                    discussionRoomPanel.refreshAll();
+                }
             }
 
             @Override
@@ -124,14 +135,6 @@ public class AdminDashboard extends JFrame {
         cardLayout = new CardLayout();
         mainContent = new JPanel(cardLayout);
         mainContent.setBackground(DesignSystem.SURFACE);
-
-        MembersPanel membersPanel = new MembersPanel();
-        BooksPanel booksPanel = new BooksPanel();
-        TransactionsPanel transactionsPanel = new TransactionsPanel();
-        VisitsPanel visitsPanel = new VisitsPanel();
-        DiscussionRoomPanel discussionRoomPanel = new DiscussionRoomPanel();
-        FinesPanel finesPanel = new FinesPanel();
-        ReportsPanel reportsPanel = new ReportsPanel();
 
         mainContent.add(new DashboardPanel(), "Dashboard");
         mainContent.add(membersPanel, "Members");

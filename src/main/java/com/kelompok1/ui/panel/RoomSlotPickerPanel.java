@@ -89,7 +89,6 @@ public class RoomSlotPickerPanel extends JPanel {
         lblRoomStatusBadge.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
         lblRoomStatusBadge.setOpaque(true);
         lblRoomStatusBadge.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
-        lblRoomStatusBadge.putClientProperty(FlatClientProperties.STYLE, "arc: 10");
 
         lblRoomStatusDetail = new JLabel("");
         lblRoomStatusDetail.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
@@ -138,6 +137,14 @@ public class RoomSlotPickerPanel extends JPanel {
             dateButtons.add(btn);
             dateValues.add(d);
             dateStrip.add(btn);
+        }
+        // If all slots for today have already passed (e.g. evening), default to Tomorrow
+        boolean anyTodaySlotFuture = RoomBookingService.CLOSE_TIME.isAfter(LocalTime.now().plusMinutes(1));
+        if (!anyTodaySlotFuture && dateButtons.size() > 1) {
+            dateButtons.get(1).setSelected(true);
+            selectedDate = dateValues.get(1);
+        } else if (!dateButtons.isEmpty()) {
+            dateButtons.get(0).setSelected(true);
         }
         topBar.add(dateStrip, BorderLayout.CENTER);
         add(topBar, BorderLayout.NORTH);
