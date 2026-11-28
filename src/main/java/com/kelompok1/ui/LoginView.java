@@ -128,7 +128,7 @@ public class LoginView extends JFrame {
 
         btnModeLogin = new JButton("Masuk");
         btnModeScan = new JButton("Scan QR");
-        btnModeRegister = new JButton("Daftar Gratis");
+        btnModeRegister = new JButton("Daftar");
         btnModeLogin.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         btnModeScan.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         btnModeRegister.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
@@ -217,10 +217,11 @@ public class LoginView extends JFrame {
                     g2.setColor(Color.WHITE);
                     g2.drawString(liveText, 44, 46);
 
-                    // Center QR viewfinder brackets
-                    int boxSize = 220;
-                    int bx = (getWidth() - boxSize) / 2;
-                    int by = (getHeight() - boxSize) / 2 - 10;
+                    // Center ID card viewfinder brackets (matching 720x440 card aspect ratio)
+                    int boxW = Math.min(360, getWidth() - 64);
+                    int boxH = (boxW * QrCodeHelper.ID_CARD_HEIGHT) / QrCodeHelper.ID_CARD_WIDTH;
+                    int bx = (getWidth() - boxW) / 2;
+                    int by = (getHeight() - boxH) / 2 - 10;
                     int corner = 28;
                     g2.setColor(new Color(255, 255, 255, 220));
                     g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -228,14 +229,14 @@ public class LoginView extends JFrame {
                     g2.drawLine(bx, by + corner, bx, by);
                     g2.drawLine(bx, by, bx + corner, by);
                     // Top-right
-                    g2.drawLine(bx + boxSize - corner, by, bx + boxSize, by);
-                    g2.drawLine(bx + boxSize, by, bx + boxSize, by + corner);
+                    g2.drawLine(bx + boxW - corner, by, bx + boxW, by);
+                    g2.drawLine(bx + boxW, by, bx + boxW, by + corner);
                     // Bottom-left
-                    g2.drawLine(bx, by + boxSize - corner, bx, by + boxSize);
-                    g2.drawLine(bx, by + boxSize, bx + corner, by + boxSize);
+                    g2.drawLine(bx, by + boxH - corner, bx, by + boxH);
+                    g2.drawLine(bx, by + boxH, bx + corner, by + boxH);
                     // Bottom-right
-                    g2.drawLine(bx + boxSize - corner, by + boxSize, bx + boxSize, by + boxSize);
-                    g2.drawLine(bx + boxSize, by + boxSize - corner, bx + boxSize, by + boxSize);
+                    g2.drawLine(bx + boxW - corner, by + boxH, bx + boxW, by + boxH);
+                    g2.drawLine(bx + boxW, by + boxH - corner, bx + boxW, by + boxH);
 
                     // Bottom instruction pill
                     String hint = "Arahkan QR Code kartu anggota ke dalam kotak";
@@ -294,9 +295,9 @@ public class LoginView extends JFrame {
                     headline = "Check-in Pengunjung";
                     subcopy = "Scan kartu anggota untuk mencatat kunjungan harian sebelum membaca di tempat atau menggunakan ruang diskusi.";
                 } else if (CARD_REGISTER.equals(activeMode)) {
-                    badge = "KEANGGOTAAN GRATIS SEUMUR HIDUP";
+                    badge = "KEANGGOTAAN SEUMUR HIDUP";
                     headline = "Daftar Anggota Baru";
-                    subcopy = "Pendaftaran gratis tanpa masa kedaluwarsa. Nikmati akses baca di tempat (open access), Wi-Fi gratis, & ruang diskusi 8 orang.";
+                    subcopy = "Pendaftaran tanpa masa kedaluwarsa. Nikmati akses baca di tempat (open access), Wi-Fi, & ruang diskusi 8 orang.";
                 } else {
                     badge = "LAYANAN BACA DI TEMPAT (OPEN ACCESS)";
                     headline = "Perpustakaan Freedom";
@@ -550,7 +551,7 @@ public class LoginView extends JFrame {
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setOpaque(false);
 
-        JLabel lblHeading = new JLabel("Daftar Anggota Gratis");
+        JLabel lblHeading = new JLabel("Daftar Anggota");
         lblHeading.setFont(DesignSystem.displayFont(20f, Font.BOLD));
         lblHeading.setForeground(DesignSystem.ON_SURFACE);
         lblHeading.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -596,7 +597,7 @@ public class LoginView extends JFrame {
         lblRegFeedback.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         lblRegFeedback.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        btnRegister = new JButton("Daftar Gratis & Buat ID Card");
+        btnRegister = new JButton("Daftar");
         btnRegister.setFont(DesignSystem.bodyFont(14f, Font.BOLD));
         DesignSystem.applyPrimaryButton(btnRegister);
         btnRegister.putClientProperty(FlatClientProperties.STYLE,
