@@ -1,8 +1,5 @@
 package com.kelompok1.util;
 
-import com.formdev.flatlaf.FlatDarkLaf;
-import com.formdev.flatlaf.FlatLightLaf;
-
 import javax.swing.*;
 import java.awt.*;
 
@@ -121,39 +118,6 @@ public class DesignSystem {
         UIManager.put("Component.disabledBorderColor",  SURFACE_CONTAINER_HIGH);
 
         UIManager.put("defaultFont", bodyFont(13f, Font.PLAIN));
-    }
-
-    // ─────────────────────────────────────────────
-    // THEME MANAGER FUNCTIONALITY
-    // ─────────────────────────────────────────────
-    private static boolean isDarkMode = false;
-
-    public static boolean isDarkMode() {
-        return isDarkMode;
-    }
-
-    public static void toggleTheme(Window rootWindow) {
-        isDarkMode = !isDarkMode;
-        applyTheme(rootWindow);
-    }
-
-    public static void applyTheme(Window rootWindow) {
-        EventQueue.invokeLater(() -> {
-            try {
-                if (isDarkMode) {
-                    UIManager.setLookAndFeel(new FlatDarkLaf());
-                } else {
-                    UIManager.setLookAndFeel(new FlatLightLaf());
-                }
-                SwingUtilities.updateComponentTreeUI(rootWindow);
-            } catch (Exception ex) {
-                ex.printStackTrace();
-            }
-        });
-    }
-
-    public static String getToggleLabel() {
-        return isDarkMode ? "Mode Terang" : "Mode Gelap";
     }
 
     // ─────────────────────────────────────────────

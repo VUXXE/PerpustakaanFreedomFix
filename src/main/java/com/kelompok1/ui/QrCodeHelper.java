@@ -208,8 +208,13 @@ public final class QrCodeHelper {
 
         String memberCode = user.getMemberCode().trim();
         Window owner = parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
-        JDialog dialog = new JDialog(owner, "ID Card Digital — " + memberCode, Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog dialog = new JDialog(owner, "ID Card Digital - " + memberCode, Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setResizable(false);
+        dialog.getRootPane().registerKeyboardAction(
+                e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
 
         JPanel root = new JPanel();
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));

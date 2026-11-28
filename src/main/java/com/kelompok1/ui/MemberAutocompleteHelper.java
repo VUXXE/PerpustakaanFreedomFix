@@ -69,7 +69,7 @@ public final class MemberAutocompleteHelper {
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
                 JLabel lbl = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 if (value instanceof User u) {
-                    lbl.setText(u.getFullName() + " (" + u.getMemberCode() + ") — " + u.getVisitorCategory());
+                    lbl.setText(u.getFullName() + " (" + u.getMemberCode() + ") - " + u.getVisitorCategory());
                 }
                 lbl.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
                 return lbl;

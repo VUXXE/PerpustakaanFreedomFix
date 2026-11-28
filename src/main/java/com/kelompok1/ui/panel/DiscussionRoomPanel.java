@@ -445,7 +445,7 @@ public class DiscussionRoomPanel extends JPanel {
             date = LocalDate.parse(txtDate.getText().trim());
         } catch (DateTimeParseException ex) {
             lblAdminFeedback.setForeground(DesignSystem.ERROR);
-            lblAdminFeedback.setText("✕ Format tanggal harus YYYY-MM-DD.");
+            lblAdminFeedback.setText("Format tanggal harus YYYY-MM-DD.");
             return;
         }
 
@@ -453,7 +453,7 @@ public class DiscussionRoomPanel extends JPanel {
         LocalTime end = adminSelEnd;
         if (start == null || end == null || !end.isAfter(start)) {
             lblAdminFeedback.setForeground(DesignSystem.ERROR);
-            lblAdminFeedback.setText("✕ Pilih slot waktu pada grid di bawah terlebih dahulu.");
+            lblAdminFeedback.setText("Pilih slot waktu pada grid di bawah terlebih dahulu.");
             return;
         }
         int participants = (Integer) spinParticipants.getValue();
@@ -476,7 +476,7 @@ public class DiscussionRoomPanel extends JPanel {
                     RoomBookingService.BookingResult res = get();
                     if (res.success) {
                         lblAdminFeedback.setForeground(DesignSystem.SUCCESS);
-                        lblAdminFeedback.setText("✓ " + res.message);
+                        lblAdminFeedback.setText(res.message);
                         if (!internal) {
                             autocomplete.clearInput("Siap menerima kode anggota pemesan.");
                         }
@@ -487,7 +487,7 @@ public class DiscussionRoomPanel extends JPanel {
                         refreshDayConflicts();
                     } else {
                         lblAdminFeedback.setForeground(DesignSystem.ERROR);
-                        lblAdminFeedback.setText("✕ " + res.message);
+                        lblAdminFeedback.setText(res.message);
                         btnAdminReserve.setEnabled(adminSelStart != null && adminSelEnd != null);
                     }
                 } catch (Exception ex) {

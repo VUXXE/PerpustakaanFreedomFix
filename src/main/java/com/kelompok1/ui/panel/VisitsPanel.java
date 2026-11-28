@@ -310,13 +310,13 @@ public class VisitsPanel extends JPanel {
                     VisitService.CheckInResult res = get();
                     if (res.success) {
                         lblFeedback.setForeground(DesignSystem.SUCCESS);
-                        lblFeedback.setText("✓ " + res.message);
+                        lblFeedback.setText(res.message);
                         autocompleteController.clearInput("Siap menerima scan kartu anggota berikutnya.");
                         currentPage = 1;
                         loadVisitsData();
                     } else {
                         lblFeedback.setForeground(DesignSystem.ERROR);
-                        lblFeedback.setText("✕ " + res.message);
+                        lblFeedback.setText(res.message);
                     }
                 } catch (Exception ex) {
                     lblFeedback.setForeground(DesignSystem.ERROR);

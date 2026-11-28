@@ -944,11 +944,11 @@ public class TransactionsPanel extends JPanel {
             return;
         }
 
-        if (!lblMemberName.getText().startsWith("✔") || validatedUserId[0] == -1) {
+        if (!lblMemberName.getText().startsWith("AKTIF") || validatedUserId[0] == -1) {
             lblError.setText("Silakan masukkan anggota yang valid dan aktif.");
             return;
         }
-        if (!lblBookTitle.getText().startsWith("✔")) {
+        if (!lblBookTitle.getText().startsWith("TERSEDIA")) {
             lblError.setText("Silakan masukkan buku yang valid dan tersedia.");
             return;
         }
@@ -1032,25 +1032,25 @@ public class TransactionsPanel extends JPanel {
                             
                             String emailStr = (u.getEmail() == null || u.getEmail().isEmpty()) ? "-" : u.getEmail();
                             String phoneStr = (u.getPhone() == null || u.getPhone().isEmpty()) ? "-" : u.getPhone();
-                            lblPreviewMemberContact.setText("✉ " + emailStr + "  •  📞 " + phoneStr);
+                            lblPreviewMemberContact.setText("Email: " + emailStr + "  •  Telp: " + phoneStr);
                             
                             String addrStr = (u.getAddress() == null || u.getAddress().isEmpty()) ? "-" : u.getAddress();
-                            lblPreviewMemberAddress.setText("🏠 Alamat: " + addrStr);
+                            lblPreviewMemberAddress.setText("Alamat: " + addrStr);
                         }
                         
                         if ("Suspended".equals(u.getStatus())) {
-                            outputLabel.setText("❌ DITANGGUHKAN - TIDAK BISA MEMINJAM");
+                            outputLabel.setText("DITANGGUHKAN - TIDAK BISA MEMINJAM");
                             outputLabel.setForeground(new Color(230, 80, 80));
                         } else if (activeLoans >= maxLimit) {
-                            outputLabel.setText("⚠ LIMIT TERCAPAI (" + activeLoans + "/" + maxLimit + " buku)");
+                            outputLabel.setText("LIMIT TERCAPAI (" + activeLoans + "/" + maxLimit + " buku)");
                             outputLabel.setForeground(new Color(230, 80, 80));
                         } else {
-                            outputLabel.setText("✔ AKTIF - Pinjam: " + activeLoans + "/" + maxLimit);
+                            outputLabel.setText("AKTIF - Pinjam: " + activeLoans + "/" + maxLimit);
                             outputLabel.setForeground(new Color(101, 183, 108));
                             validatedUserId[0] = u.getUserId();
                         }
                     } else {
-                        outputLabel.setText("❌ Anggota tidak ditemukan");
+                        outputLabel.setText("Anggota tidak ditemukan");
                         outputLabel.setForeground(new Color(230, 80, 80));
                         if (lblPreviewMemberName != null) {
                             lblPreviewMemberName.setText("Anggota Tidak Ditemukan");
@@ -1060,7 +1060,7 @@ public class TransactionsPanel extends JPanel {
                         }
                     }
                 } catch (Exception ex) {
-                    outputLabel.setText("❌ Kesalahan memeriksa anggota");
+                    outputLabel.setText("Kesalahan memeriksa anggota");
                     outputLabel.setForeground(new Color(230, 80, 80));
                 }
             }
@@ -1084,7 +1084,7 @@ public class TransactionsPanel extends JPanel {
         try {
             bookId = Integer.parseInt(idText);
         } catch (NumberFormatException e) {
-            outputLabel.setText("❌ Format ID tidak valid");
+            outputLabel.setText("Format ID tidak valid");
             outputLabel.setForeground(new Color(230, 80, 80));
             if (lblPreviewBookTitle != null) {
                 lblPreviewBookTitle.setText("Format ID Tidak Valid");
@@ -1123,14 +1123,14 @@ public class TransactionsPanel extends JPanel {
                         }
                         
                         if (b.getAvailableCopies() > 0) {
-                            outputLabel.setText("✔ TERSEDIA (" + b.getAvailableCopies() + " salinan)");
+                            outputLabel.setText("TERSEDIA (" + b.getAvailableCopies() + " salinan)");
                             outputLabel.setForeground(new Color(101, 183, 108));
                         } else {
-                            outputLabel.setText("❌ KOSONG - TIDAK BISA DIPINJAM");
+                            outputLabel.setText("KOSONG - TIDAK BISA DIPINJAM");
                             outputLabel.setForeground(new Color(230, 80, 80));
                         }
                     } else {
-                        outputLabel.setText("❌ Buku tidak ditemukan");
+                        outputLabel.setText("Buku tidak ditemukan");
                         outputLabel.setForeground(new Color(230, 80, 80));
                         if (lblPreviewBookTitle != null) {
                             lblPreviewBookTitle.setText("Buku Tidak Ditemukan");
@@ -1140,7 +1140,7 @@ public class TransactionsPanel extends JPanel {
                         }
                     }
                 } catch (Exception ex) {
-                    outputLabel.setText("❌ Kesalahan memeriksa buku");
+                    outputLabel.setText("Kesalahan memeriksa buku");
                     outputLabel.setForeground(new Color(230, 80, 80));
                 }
             }
