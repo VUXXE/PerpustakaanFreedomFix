@@ -177,6 +177,62 @@ public final class QrCodeHelper {
         return text.substring(0, Math.max(0, end)) + suffix;
     }
 
+    /**
+     * Generates and scales a Digital Member ID Card icon to the given width while preserving aspect ratio.
+     */
+    public static ImageIcon createScaledIdCardIcon(User user, int targetWidth) throws WriterException {
+        BufferedImage cardImage = generateIdCardImage(user);
+        return createScaledIdCardIcon(cardImage, targetWidth);
+    }
+
+    /**
+     * Scales an already-rendered Digital Member ID Card image to the given width while preserving aspect ratio.
+     */
+    public static ImageIcon createScaledIdCardIcon(BufferedImage cardImage, int targetWidth) {
+        if (cardImage == null) {
+            throw new IllegalArgumentException("Card image must not be null");
+        }
+        if (targetWidth <= 0) {
+            throw new IllegalArgumentException("Target width must be positive");
+        }
+        int targetHeight = (ID_CARD_HEIGHT * targetWidth) / ID_CARD_WIDTH;
+        Image scaled = cardImage.getScaledInstance(targetWidth, targetHeight, Image.SCALE_SMOOTH);
+        return new ImageIcon(scaled);
+    }
+
+    /**
+     * Prompts the user to save a rendered Digital Member ID Card image as a PNG file.
+     */
+    public static void saveIdCardAsPng(Component parent, User user, BufferedImage cardImage) {
+        if (cardImage == null) {
+            return;
+        }
+        String memberCode = user != null && user.getMemberCode() != null && !user.getMemberCode().isBlank()
+                ? user.getMemberCode().trim() : "member";
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Simpan ID Card Digital");
+        chooser.setSelectedFile(new File(memberCode + "-id-card.png"));
+        chooser.setFileFilter(new FileNameExtensionFilter("PNG Image (*.png)", "png"));
+        if (chooser.showSaveDialog(parent) == JFileChooser.APPROVE_OPTION) {
+            File target = chooser.getSelectedFile();
+            if (!target.getName().toLowerCase().endsWith(".png")) {
+                target = new File(target.getParentFile(), target.getName() + ".png");
+            }
+            try {
+                ImageIO.write(cardImage, "PNG", target);
+                JOptionPane.showMessageDialog(parent,
+                        "ID Card Digital tersimpan di:\n" + target.getAbsolutePath(),
+                        "Berhasil",
+                        JOptionPane.INFORMATION_MESSAGE);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(parent,
+                        "Gagal menyimpan PNG: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
     public static void showMemberQrDialog(Component parent, String fullName, String memberCode, String visitorCategory) {
         User u = new User();
         u.setFullName(fullName);
@@ -222,10 +278,7 @@ public final class QrCodeHelper {
         root.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
         // Display scaled preview cleanly while saving full-resolution PNG
-        int previewW = 600;
-        int previewH = (ID_CARD_HEIGHT * previewW) / ID_CARD_WIDTH;
-        Image previewScaled = cardImage.getScaledInstance(previewW, previewH, Image.SCALE_SMOOTH);
-        JLabel cardLabel = new JLabel(new ImageIcon(previewScaled));
+        JLabel cardLabel = new JLabel(createScaledIdCardIcon(cardImage, 600));
         cardLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
@@ -234,30 +287,7 @@ public final class QrCodeHelper {
 
         JButton btnSavePng = new JButton("Simpan ID Card (PNG)");
         DesignSystem.applyPrimaryButton(btnSavePng);
-        btnSavePng.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle("Simpan ID Card Digital");
-            chooser.setSelectedFile(new File(memberCode + "-id-card.png"));
-            chooser.setFileFilter(new FileNameExtensionFilter("PNG Image (*.png)", "png"));
-            if (chooser.showSaveDialog(dialog) == JFileChooser.APPROVE_OPTION) {
-                File target = chooser.getSelectedFile();
-                if (!target.getName().toLowerCase().endsWith(".png")) {
-                    target = new File(target.getParentFile(), target.getName() + ".png");
-                }
-                try {
-                    ImageIO.write(cardImage, "PNG", target);
-                    JOptionPane.showMessageDialog(dialog,
-                            "ID Card Digital tersimpan di:\n" + target.getAbsolutePath(),
-                            "Berhasil",
-                            JOptionPane.INFORMATION_MESSAGE);
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(dialog,
-                            "Gagal menyimpan PNG: " + ex.getMessage(),
-                            "Error",
-                            JOptionPane.ERROR_MESSAGE);
-                }
-            }
-        });
+        btnSavePng.addActionListener(e -> saveIdCardAsPng(dialog, user, cardImage));
 
         JButton btnClose = new JButton("Tutup");
         DesignSystem.applySecondaryButton(btnClose);

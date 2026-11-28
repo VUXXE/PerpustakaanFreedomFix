@@ -8,6 +8,7 @@ import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
 import com.kelompok1.ui.CameraQrScanner;
+import com.kelompok1.ui.MemberDashboard;
 import com.kelompok1.ui.QrCodeHelper;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperReport;
@@ -125,6 +126,19 @@ class AppLogicTest {
         assertNotNull(idCard);
         assertEquals(QrCodeHelper.ID_CARD_WIDTH, idCard.getWidth());
         assertEquals(QrCodeHelper.ID_CARD_HEIGHT, idCard.getHeight());
+
+        var scaledIcon = QrCodeHelper.createScaledIdCardIcon(user, 400);
+        assertNotNull(scaledIcon);
+        assertEquals(400, scaledIcon.getIconWidth());
+        assertEquals((QrCodeHelper.ID_CARD_HEIGHT * 400) / QrCodeHelper.ID_CARD_WIDTH, scaledIcon.getIconHeight());
+
+        MemberDashboard.MemberHomePanel homePanel = new MemberDashboard.MemberHomePanel(user);
+        assertNotNull(homePanel);
+        homePanel.refreshData();
+
+        MemberDashboard.DigitalIdCardPanel idCardPanel = new MemberDashboard.DigitalIdCardPanel(user);
+        assertNotNull(idCardPanel);
+        idCardPanel.refreshData();
     }
 
     @Test
