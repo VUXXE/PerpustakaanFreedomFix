@@ -45,10 +45,8 @@ public class LoginView extends JFrame {
     private JTextField txtRegFullName;
     private JTextField txtRegUsername;
     private JTextField txtRegEmail;
-    private JTextField txtRegPhone;
     private JComboBox<String> comboRegCategory;
     private JPasswordField txtRegPassword;
-    private JTextField txtRegAddress;
     private JButton btnRegister;
     private JLabel lblRegFeedback;
 
@@ -97,7 +95,7 @@ public class LoginView extends JFrame {
         JPanel containerPanel = new JPanel();
         containerPanel.setLayout(new BoxLayout(containerPanel, BoxLayout.Y_AXIS));
         containerPanel.setBackground(DesignSystem.SURFACE_CONTAINER_LOWEST);
-        containerPanel.setBorder(BorderFactory.createEmptyBorder(16, 44, 16, 44));
+        containerPanel.setBorder(BorderFactory.createEmptyBorder(16, 32, 16, 32));
 
         // Logo / Title
         JLabel lblTitle = new JLabel(DesignSystem.APP_TITLE);
@@ -166,7 +164,7 @@ public class LoginView extends JFrame {
         gbc.gridx = 0; gbc.gridy = 0;
         gbc.weightx = 1.0; gbc.weighty = 1.0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(0, 32, 0, 32);
+        gbc.insets = new Insets(0, 20, 0, 20);
         leftPanel.add(containerPanel, gbc);
 
         // ═══════════════════════════════════════
@@ -558,64 +556,71 @@ public class LoginView extends JFrame {
         lblHeading.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel lblSubtitle = new JLabel("Berlaku seumur hidup tanpa masa kedaluwarsa");
-        lblSubtitle.setFont(DesignSystem.bodyFont(12.5f, Font.PLAIN));
+        lblSubtitle.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
         lblSubtitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
         lblSubtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel grid = new JPanel(new GridLayout(3, 2, 10, 8));
-        grid.setOpaque(false);
-        grid.setAlignmentX(Component.LEFT_ALIGNMENT);
-        grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 195));
+        txtRegFullName = createRegField("Masukkan nama lengkap");
+        JPanel fullNameBlock = wrapLabeledField("Nama Lengkap*", txtRegFullName);
+        fullNameBlock.setAlignmentX(Component.LEFT_ALIGNMENT);
+        fullNameBlock.setMaximumSize(new Dimension(Integer.MAX_VALUE, 66));
 
-        txtRegFullName = createRegField("Nama lengkap");
-        txtRegUsername = createRegField("Nama pengguna (login)");
-        txtRegEmail = createRegField("email@contoh.com");
-        txtRegPhone = createRegField("08xxxxxxxxxx");
-        comboRegCategory = new JComboBox<>(User.VISITOR_CATEGORIES);
-        comboRegCategory.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusedBorderColor: #86000d; focusColor: #86000d33");
+        txtRegUsername = createRegField("Nama pengguna");
         txtRegPassword = new JPasswordField();
         txtRegPassword.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Buat kata sandi");
-        txtRegPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true; margin: 6, 10, 6, 10; arc: 8; focusedBorderColor: #86000d; focusColor: #86000d33");
+        txtRegPassword.putClientProperty(FlatClientProperties.STYLE,
+                "showRevealButton: true; margin: 8, 12, 8, 12; arc: 10; focusedBorderColor: #86000d; focusColor: #86000d33");
+        txtRegPassword.setPreferredSize(new Dimension(100, 42));
 
-        grid.add(wrapLabeledField("Nama Lengkap*", txtRegFullName));
-        grid.add(wrapLabeledField("Nama Pengguna*", txtRegUsername));
-        grid.add(wrapLabeledField("Email*", txtRegEmail));
-        grid.add(wrapLabeledField("No. Telepon", txtRegPhone));
-        grid.add(wrapLabeledField("Kategori*", comboRegCategory));
-        grid.add(wrapLabeledField("Kata Sandi*", txtRegPassword));
+        JPanel rowAccount = new JPanel(new GridLayout(1, 2, 12, 0));
+        rowAccount.setOpaque(false);
+        rowAccount.setAlignmentX(Component.LEFT_ALIGNMENT);
+        rowAccount.setMaximumSize(new Dimension(Integer.MAX_VALUE, 66));
+        rowAccount.add(wrapLabeledField("Nama Pengguna*", txtRegUsername));
+        rowAccount.add(wrapLabeledField("Kata Sandi*", txtRegPassword));
 
-        txtRegAddress = createRegField("Alamat (opsional)");
-        JPanel addrBlock = wrapLabeledField("Alamat", txtRegAddress);
-        addrBlock.setAlignmentX(Component.LEFT_ALIGNMENT);
-        addrBlock.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+        txtRegEmail = createRegField("email@contoh.com");
+        comboRegCategory = new JComboBox<>(User.VISITOR_CATEGORIES);
+        comboRegCategory.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 10; focusedBorderColor: #86000d; focusColor: #86000d33");
+        comboRegCategory.setPreferredSize(new Dimension(100, 42));
+
+        JPanel rowContact = new JPanel(new GridLayout(1, 2, 12, 0));
+        rowContact.setOpaque(false);
+        rowContact.setAlignmentX(Component.LEFT_ALIGNMENT);
+        rowContact.setMaximumSize(new Dimension(Integer.MAX_VALUE, 66));
+        rowContact.add(wrapLabeledField("Email*", txtRegEmail));
+        rowContact.add(wrapLabeledField("Kategori*", comboRegCategory));
 
         lblRegFeedback = new JLabel(" ");
-        lblRegFeedback.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
+        lblRegFeedback.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         lblRegFeedback.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         btnRegister = new JButton("Daftar Gratis & Buat ID Card");
-        btnRegister.setFont(DesignSystem.bodyFont(13.5f, Font.BOLD));
+        btnRegister.setFont(DesignSystem.bodyFont(14f, Font.BOLD));
         DesignSystem.applyPrimaryButton(btnRegister);
         btnRegister.putClientProperty(FlatClientProperties.STYLE,
                 "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; " +
                 "default.borderWidth: 0; default.background: #86000d; default.foreground: #ffffff; " +
                 "arc: 10; margin: 10, 18, 10, 18; font: bold");
         btnRegister.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnRegister.setPreferredSize(new Dimension(100, 44));
-        btnRegister.setMinimumSize(new Dimension(100, 44));
-        btnRegister.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        btnRegister.setPreferredSize(new Dimension(100, 46));
+        btnRegister.setMinimumSize(new Dimension(100, 46));
+        btnRegister.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         btnRegister.addActionListener(e -> handleSelfRegister());
 
         card.add(lblHeading);
-        card.add(Box.createVerticalStrut(2));
+        card.add(Box.createVerticalStrut(4));
         card.add(lblSubtitle);
+        card.add(Box.createVerticalStrut(18));
+        card.add(fullNameBlock);
         card.add(Box.createVerticalStrut(12));
-        card.add(grid);
-        card.add(Box.createVerticalStrut(8));
-        card.add(addrBlock);
-        card.add(Box.createVerticalStrut(6));
+        card.add(rowAccount);
+        card.add(Box.createVerticalStrut(12));
+        card.add(rowContact);
+        card.add(Box.createVerticalStrut(10));
         card.add(lblRegFeedback);
-        card.add(Box.createVerticalStrut(8));
+        card.add(Box.createVerticalStrut(10));
         card.add(btnRegister);
         return card;
     }
@@ -623,15 +628,17 @@ public class LoginView extends JFrame {
     private JTextField createRegField(String placeholder) {
         JTextField tf = new JTextField();
         tf.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, placeholder);
-        tf.putClientProperty(FlatClientProperties.STYLE, "margin: 6, 10, 6, 10; arc: 8; focusedBorderColor: #86000d; focusColor: #86000d33");
+        tf.putClientProperty(FlatClientProperties.STYLE,
+                "margin: 8, 12, 8, 12; arc: 10; focusedBorderColor: #86000d; focusColor: #86000d33");
+        tf.setPreferredSize(new Dimension(100, 42));
         return tf;
     }
 
     private JPanel wrapLabeledField(String label, JComponent field) {
-        JPanel p = new JPanel(new BorderLayout(0, 3));
+        JPanel p = new JPanel(new BorderLayout(0, 5));
         p.setOpaque(false);
         JLabel lbl = new JLabel(label);
-        lbl.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+        lbl.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         lbl.setForeground(DesignSystem.ON_SURFACE);
         p.add(lbl, BorderLayout.NORTH);
         p.add(field, BorderLayout.CENTER);
@@ -642,10 +649,8 @@ public class LoginView extends JFrame {
         String fullName = txtRegFullName.getText().trim();
         String username = txtRegUsername.getText().trim();
         String email = txtRegEmail.getText().trim();
-        String phone = txtRegPhone.getText().trim();
         String category = (String) comboRegCategory.getSelectedItem();
         String password = new String(txtRegPassword.getPassword());
-        String address = txtRegAddress.getText().trim();
 
         if (fullName.isEmpty() || username.isEmpty() || email.isEmpty() || password.isEmpty()) {
             lblRegFeedback.setForeground(DesignSystem.ERROR);
@@ -658,10 +663,10 @@ public class LoginView extends JFrame {
         newUser.setFullName(fullName);
         newUser.setUsername(username);
         newUser.setEmail(email);
-        newUser.setPhone(phone);
+        newUser.setPhone("");
         newUser.setVisitorCategory(category != null ? category : "Umum");
         newUser.setPasswordHash(password);
-        newUser.setAddress(address);
+        newUser.setAddress("");
         newUser.setRole("Member");
         newUser.setStatus("Active");
 
@@ -688,9 +693,7 @@ public class LoginView extends JFrame {
                         txtRegFullName.setText("");
                         txtRegUsername.setText("");
                         txtRegEmail.setText("");
-                        txtRegPhone.setText("");
                         txtRegPassword.setText("");
-                        txtRegAddress.setText("");
                         QrCodeHelper.showMemberIdCardDialog(LoginView.this, newUser);
                     } else {
                         lblRegFeedback.setForeground(DesignSystem.ERROR);
