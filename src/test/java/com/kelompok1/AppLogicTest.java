@@ -2,9 +2,11 @@ package com.kelompok1;
 
 import com.kelompok1.model.Fine;
 import com.kelompok1.model.User;
+import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
+import com.kelompok1.ui.QrCodeHelper;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.design.JasperDesign;
@@ -12,6 +14,8 @@ import net.sf.jasperreports.engine.xml.JRXmlLoader;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -96,5 +100,43 @@ class AppLogicTest {
             JasperReport report = JasperCompileManager.compileReport(design);
             assertNotNull(report);
         }
+    }
+
+    @Test
+    void qrCodeGenerationProducesExpectedImage() throws Exception {
+        var img = QrCodeHelper.generateQrImage("MEM-0001", 220);
+        assertNotNull(img);
+        assertEquals(220, img.getWidth());
+        assertEquals(220, img.getHeight());
+
+        User user = new User();
+        user.setMemberCode("MEM-0001");
+        user.setFullName("Budi Santoso");
+        user.setVisitorCategory("Mahasiswa");
+        user.setEmail("budi@example.com");
+        user.setPhone("08123456789");
+        user.setStatus("Active");
+        var idCard = QrCodeHelper.generateIdCardImage(user);
+        assertNotNull(idCard);
+        assertEquals(QrCodeHelper.ID_CARD_WIDTH, idCard.getWidth());
+        assertEquals(QrCodeHelper.ID_CARD_HEIGHT, idCard.getHeight());
+    }
+
+    @Test
+    void discussionRoomValidationEnforcesCapacityAndTimeBounds() {
+        assertTrue(RoomBookingService.isValidParticipantCount(1));
+        assertTrue(RoomBookingService.isValidParticipantCount(8));
+        assertFalse(RoomBookingService.isValidParticipantCount(0));
+        assertFalse(RoomBookingService.isValidParticipantCount(9));
+
+        RoomBookingService svc = new RoomBookingService();
+        var blankRes = svc.createBooking("   ", LocalDate.now(), LocalTime.of(9, 0), LocalTime.of(11, 0), 4, "Rapat");
+        assertFalse(blankRes.success);
+
+        var badTimeRes = svc.createBooking("MEM-0001", LocalDate.now(), LocalTime.of(11, 0), LocalTime.of(10, 0), 4, "Rapat");
+        assertFalse(badTimeRes.success);
+
+        var overCapRes = svc.createBooking("MEM-0001", LocalDate.now(), LocalTime.of(9, 0), LocalTime.of(11, 0), 9, "Rapat");
+        assertFalse(overCapRes.success);
     }
 }
