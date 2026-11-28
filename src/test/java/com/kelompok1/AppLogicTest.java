@@ -189,5 +189,10 @@ class AppLogicTest {
         // createMemberBooking rejects null/invalid user before DB call
         RoomBookingService svc = new RoomBookingService();
         assertFalse(svc.createMemberBooking(null, today.plusDays(1), LocalTime.of(10, 0), LocalTime.of(11, 0), 4, "Rapat").success);
+
+        // createAdminBooking & checkInMemberToday validation before DB call
+        assertFalse(svc.createAdminBooking("   ", false, LocalDate.now().plusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Rapat", "Booked").success);
+        assertFalse(svc.createAdminBooking("", true, LocalDate.now().minusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Acara", "In Use").success);
+        assertFalse(svc.checkInMemberToday("   ").success);
     }
 }

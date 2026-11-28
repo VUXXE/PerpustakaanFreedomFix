@@ -152,7 +152,126 @@ public class RoomBookingService {
                     "Anggota dengan kode/ID \"" + memberInput.trim() + "\" tidak ditemukan.", null);
         }
 
-        return insertBookingForMember(member, bookingDate, startTime, endTime, participantCount, purpose, false);
+        return insertBookingForMember(member, bookingDate, startTime, endTime, participantCount, purpose, false, "Booked");
+    }
+
+    /**
+     * Admin desk booking or internal room block: allows any duration within operating hours,
+     * any future date, optional internal library block (without member code), and choosing
+     * initial status ('Booked' or 'In Use').
+     */
+    public BookingResult createAdminBooking(
+            String memberInput,
+            boolean internalBlock,
+            LocalDate bookingDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            int participantCount,
+            String purpose,
+            String initialStatus
+    ) {
+        if (bookingDate == null || bookingDate.isBefore(LocalDate.now())) {
+            return new BookingResult(false, "Tanggal pemesanan tidak boleh di masa lalu.", null);
+        }
+        if (startTime == null || endTime == null || !endTime.isAfter(startTime)) {
+            return new BookingResult(false, "Jam selesai harus lebih besar dari jam mulai.", null);
+        }
+        if (startTime.isBefore(OPEN_TIME) || endTime.isAfter(CLOSE_TIME)) {
+            return new BookingResult(false, "Jam layanan Ruang Diskusi adalah "
+                    + OPEN_TIME.format(TIME_FMT) + " hingga " + CLOSE_TIME.format(TIME_FMT) + ".", null);
+        }
+        if (!isValidParticipantCount(participantCount)) {
+            return new BookingResult(false,
+                    "Kapasitas Ruang Diskusi adalah 1 hingga " + RoomBooking.MAX_CAPACITY + " orang.", null);
+        }
+        String status = "In Use".equalsIgnoreCase(initialStatus) ? "In Use" : "Booked";
+
+        User targetUser;
+        if (internalBlock) {
+            targetUser = findAdminUser();
+            if (targetUser == null) {
+                return new BookingResult(false, "Akun Admin tidak ditemukan untuk blokir internal.", null);
+            }
+        } else {
+            if (memberInput == null || memberInput.trim().isEmpty()) {
+                return new BookingResult(false, "Masukkan atau scan Kode/ID Anggota pemesan.", null);
+            }
+            targetUser = visitService.resolveMember(memberInput.trim());
+            if (targetUser == null) {
+                return new BookingResult(false,
+                        "Anggota dengan kode/ID \"" + memberInput.trim() + "\" tidak ditemukan.", null);
+            }
+        }
+
+        String effectivePurpose = (purpose == null || purpose.isBlank())
+                ? (internalBlock ? "Kegiatan Internal Perpustakaan" : "Rapat / Diskusi Kelompok")
+                : purpose.trim();
+
+        return insertBookingForMember(targetUser, bookingDate, startTime, endTime, participantCount, effectivePurpose, false, status);
+    }
+
+    /**
+     * Checks in a member for their scheduled booking today by marking it 'In Use'.
+     */
+    public BookingResult checkInMemberToday(String memberInput) {
+        if (memberInput == null || memberInput.trim().isEmpty()) {
+            return new BookingResult(false, "Scan QR atau masukkan Kode/ID Anggota.", null);
+        }
+        User member = visitService.resolveMember(memberInput.trim());
+        if (member == null) {
+            return new BookingResult(false,
+                    "Anggota dengan kode/ID \"" + memberInput.trim() + "\" tidak ditemukan.", null);
+        }
+
+        String findSql = "SELECT rb.*, u.full_name FROM room_bookings rb " +
+                "JOIN users u ON rb.user_id = u.user_id " +
+                "WHERE rb.user_id = ? AND rb.booking_date = CURDATE() AND rb.status = 'Booked' " +
+                "ORDER BY rb.start_time ASC LIMIT 1";
+        String updateSql = "UPDATE room_bookings SET status = 'In Use' WHERE booking_id = ? AND status = 'Booked'";
+
+        try (Connection conn = DatabaseHelper.getConnection();
+             PreparedStatement findStmt = conn.prepareStatement(findSql)) {
+            findStmt.setInt(1, member.getUserId());
+            try (ResultSet rs = findStmt.executeQuery()) {
+                if (!rs.next()) {
+                    return new BookingResult(false,
+                            "Tidak ada jadwal 'Terjadwal' hari ini untuk " + member.getFullName() + ".", null);
+                }
+                RoomBooking b = mapRow(rs);
+                try (PreparedStatement updStmt = conn.prepareStatement(updateSql)) {
+                    updStmt.setInt(1, b.getBookingId());
+                    if (updStmt.executeUpdate() > 0) {
+                        b.setStatus("In Use");
+                        return new BookingResult(true,
+                                "Check-in berhasil: " + b.getBookerName() + " (" + b.getStartTime() + "–" + b.getEndTime() + ") sekarang Sedang Dipakai.",
+                                b);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new BookingResult(false, "Kesalahan database: " + e.getMessage(), null);
+        }
+        return new BookingResult(false, "Gagal memproses check-in ruang diskusi.", null);
+    }
+
+    private User findAdminUser() {
+        String sql = "SELECT * FROM users WHERE role = 'Admin' ORDER BY user_id ASC LIMIT 1";
+        try (Connection conn = DatabaseHelper.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) {
+                User u = new User();
+                u.setUserId(rs.getInt("user_id"));
+                u.setMemberCode(rs.getString("member_code"));
+                u.setFullName(rs.getString("full_name"));
+                u.setStatus(rs.getString("status"));
+                return u;
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
     }
 
     /**
@@ -180,7 +299,7 @@ public class RoomBookingService {
                     "Kapasitas Ruang Diskusi adalah 1 hingga " + RoomBooking.MAX_CAPACITY + " orang.", null);
         }
 
-        return insertBookingForMember(member, bookingDate, startTime, endTime, participantCount, purpose, true);
+        return insertBookingForMember(member, bookingDate, startTime, endTime, participantCount, purpose, true, "Booked");
     }
 
     private BookingResult insertBookingForMember(
@@ -190,7 +309,8 @@ public class RoomBookingService {
             LocalTime endTime,
             int participantCount,
             String purpose,
-            boolean enforceMemberQuota
+            boolean enforceMemberQuota,
+            String initialStatus
     ) {
         if (!"Active".equalsIgnoreCase(member.getStatus())) {
             return new BookingResult(false,
@@ -210,7 +330,7 @@ public class RoomBookingService {
 
         String insertSql = "INSERT INTO room_bookings " +
                 "(user_id, member_code, room_name, booking_date, start_time, end_time, participant_count, purpose, status) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Booked')";
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = DatabaseHelper.getConnection()) {
             if (enforceMemberQuota) {
@@ -247,6 +367,7 @@ public class RoomBookingService {
                 pstmt.setTime(6, Time.valueOf(endTime));
                 pstmt.setInt(7, participantCount);
                 pstmt.setString(8, effectivePurpose);
+                pstmt.setString(9, initialStatus);
 
                 int affected = pstmt.executeUpdate();
                 if (affected > 0) {
@@ -264,7 +385,7 @@ public class RoomBookingService {
                     b.setEndTime(endTime.format(TIME_FMT));
                     b.setParticipantCount(participantCount);
                     b.setPurpose(effectivePurpose);
-                    b.setStatus("Booked");
+                    b.setStatus(initialStatus);
 
                     String msg = String.format("Reservasi berhasil: %s (%d orang) pada %s %s–%s",
                             member.getFullName(), participantCount, b.getBookingDate(), b.getStartTime(), b.getEndTime());
