@@ -8,6 +8,7 @@ import com.kelompok1.model.Fine;
 import com.kelompok1.service.BookService;
 import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.FineService;
+import com.kelompok1.service.SettingsService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.ui.panel.UIUtils;
 import com.kelompok1.util.DesignSystem;
@@ -96,6 +97,8 @@ public class MemberDashboard extends JFrame {
         // Refresh data when tabs are opened
         if (tabName.equals("Dashboard")) {
             homePanel.refreshData();
+        } else if (tabName.equals("Catalog")) {
+            catalogPanel.refreshTable();
         } else if (tabName.equals("Borrowed")) {
             borrowedPanel.refreshTable();
         } else if (tabName.equals("Fines")) {
@@ -241,6 +244,7 @@ public class MemberDashboard extends JFrame {
                 case "Catalog"   -> btnCatalog.setSelected(true);
                 case "Borrowed"  -> btnBorrowed.setSelected(true);
                 case "Fines"     -> btnFines.setSelected(true);
+                case "Settings"  -> btnSettings.setSelected(true);
             }
         }
 
@@ -370,9 +374,11 @@ public class MemberDashboard extends JFrame {
         private final User user;
         private final TransactionService transactionService = new TransactionService();
         private final FineService fineService = new FineService();
+        private final SettingsService settingsService = new SettingsService();
 
         private JLabel lblActiveLoans;
         private JLabel lblPendingFines;
+        private DefaultTableModel activeLoansTableModel;
 
         public MemberHomePanel(User user) {
             this.user = user;
@@ -391,16 +397,18 @@ public class MemberDashboard extends JFrame {
             welcomePanel.setOpaque(true);
             welcomePanel.setBackground(DesignSystem.PRIMARY);
             welcomePanel.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
-            welcomePanel.setBorder(BorderFactory.createEmptyBorder(32, 32, 32, 32));
+            welcomePanel.setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
 
             JLabel lblGreeting = new JLabel("Halo, " + user.getFullName() + "!");
             lblGreeting.setFont(DesignSystem.displayFont(28f, Font.BOLD));
             lblGreeting.setForeground(Color.WHITE);
             lblGreeting.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel lblSubGreeting = new JLabel("Selamat datang kembali di Perpustakaan Freedom. Selamat membaca!");
+            String memberCode = user.getMemberCode() != null ? user.getMemberCode() : "-";
+            String statusText = "Active".equalsIgnoreCase(user.getStatus()) ? "Aktif" : "Ditangguhkan";
+            JLabel lblSubGreeting = new JLabel("Kode Anggota: " + memberCode + "  •  Status Akun: " + statusText);
             lblSubGreeting.setFont(DesignSystem.bodyFont(14f, Font.PLAIN));
-            lblSubGreeting.setForeground(new Color(255, 255, 255, 200));
+            lblSubGreeting.setForeground(new Color(255, 255, 255, 220));
             lblSubGreeting.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             welcomePanel.add(lblGreeting);
@@ -414,24 +422,43 @@ public class MemberDashboard extends JFrame {
             statsContainer.setOpaque(false);
 
             // Card 1: Active Loans
-            JPanel cardLoans = createStatCard("Buku Sedang Dipinjam", new Color(0x005fb0));
-            lblActiveLoans = new JLabel("0");
-            lblActiveLoans.setFont(DesignSystem.displayFont(36f, Font.BOLD));
+            JPanel cardLoans = createStatCard("Buku Sedang Dipinjam (Maks. Kuota)", new Color(0x005fb0));
+            lblActiveLoans = new JLabel("...");
+            lblActiveLoans.setFont(DesignSystem.displayFont(34f, Font.BOLD));
             lblActiveLoans.setForeground(DesignSystem.ON_SURFACE);
             cardLoans.add(lblActiveLoans, BorderLayout.CENTER);
             statsContainer.add(cardLoans);
 
             // Card 2: Pending Fines
             JPanel cardFines = createStatCard("Total Denda Belum Dibayar", new Color(0xba1a1a));
-            lblPendingFines = new JLabel("Rp 0");
-            lblPendingFines.setFont(DesignSystem.displayFont(36f, Font.BOLD));
+            lblPendingFines = new JLabel("...");
+            lblPendingFines.setFont(DesignSystem.displayFont(34f, Font.BOLD));
             lblPendingFines.setForeground(DesignSystem.ON_SURFACE);
             cardFines.add(lblPendingFines, BorderLayout.CENTER);
             statsContainer.add(cardFines);
 
-            JPanel centerPanel = new JPanel(new BorderLayout());
+            // Active Loans Due-Soon Table Card
+            JPanel activeLoansCard = UIUtils.createCardPanel(new BorderLayout(0, 12));
+            activeLoansCard.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+
+            JLabel lblActiveTitle = new JLabel("Pinjaman Aktif & Jatuh Tempo");
+            lblActiveTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
+            activeLoansCard.add(lblActiveTitle, BorderLayout.NORTH);
+
+            String[] cols = {"Judul Buku", "Tgl Pinjam", "Tenggat Waktu", "Keterangan"};
+            activeLoansTableModel = new DefaultTableModel(new Object[][]{}, cols) {
+                @Override public boolean isCellEditable(int row, int col) { return false; }
+            };
+            JTable activeTable = UIUtils.createStyledTable(new Object[][]{}, cols);
+            activeTable.setModel(activeLoansTableModel);
+            JScrollPane scroll = new JScrollPane(activeTable);
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            activeLoansCard.add(scroll, BorderLayout.CENTER);
+
+            JPanel centerPanel = new JPanel(new BorderLayout(0, 24));
             centerPanel.setOpaque(false);
             centerPanel.add(statsContainer, BorderLayout.NORTH);
+            centerPanel.add(activeLoansCard, BorderLayout.CENTER);
 
             add(centerPanel, BorderLayout.CENTER);
         }
@@ -454,11 +481,57 @@ public class MemberDashboard extends JFrame {
         }
 
         public void refreshData() {
-            int activeLoans = transactionService.getActiveLoansCount(user.getUserId());
-            double pendingFines = fineService.getTotalPendingFeesByUser(user.getUserId());
+            new SwingWorker<Void, Void>() {
+                int activeLoans;
+                int maxLimit = 3;
+                double pendingFines;
+                List<Transaction> recentTxs;
 
-            lblActiveLoans.setText(String.valueOf(activeLoans));
-            lblPendingFines.setText(String.format("Rp %,.0f", pendingFines));
+                @Override
+                protected Void doInBackground() {
+                    activeLoans = transactionService.getActiveLoansCount(user.getUserId());
+                    pendingFines = fineService.getTotalPendingFeesByUser(user.getUserId());
+                    try {
+                        maxLimit = Integer.parseInt(settingsService.getSetting("max_borrow_limit", "3"));
+                    } catch (NumberFormatException ignored) {}
+                    recentTxs = transactionService.getTransactionsByUser(user.getUserId(), 1, 20);
+                    return null;
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        get();
+                        lblActiveLoans.setText(activeLoans + " / " + maxLimit);
+                        lblPendingFines.setText(String.format("Rp %,.0f", pendingFines));
+
+                        activeLoansTableModel.setRowCount(0);
+                        java.time.LocalDate today = java.time.LocalDate.now();
+                        for (Transaction tx : recentTxs) {
+                            if (!"Issued".equalsIgnoreCase(tx.getStatus())) continue;
+                            String note = formatDueNote(tx.getDueDate(), today);
+                            activeLoansTableModel.addRow(new Object[]{
+                                tx.getBookTitle(), tx.getIssueDate(), tx.getDueDate(), note
+                            });
+                        }
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                }
+            }.execute();
+        }
+    }
+
+    private static String formatDueNote(String dueDateStr, java.time.LocalDate today) {
+        if (dueDateStr == null || dueDateStr.length() < 10) return "-";
+        try {
+            java.time.LocalDate due = java.time.LocalDate.parse(dueDateStr.substring(0, 10));
+            long diff = java.time.temporal.ChronoUnit.DAYS.between(today, due);
+            if (diff < 0) return "Terlambat " + Math.abs(diff) + " hari";
+            if (diff == 0) return "Jatuh tempo hari ini";
+            return "Sisa " + diff + " hari";
+        } catch (Exception e) {
+            return "-";
         }
     }
 
@@ -497,7 +570,7 @@ public class MemberDashboard extends JFrame {
 
             add(headerPanel, BorderLayout.NORTH);
 
-            String[] cols = {"ID Transaksi", "Judul Buku", "Tgl Pinjam", "Tenggat Waktu", "Tgl Kembali", "Status"};
+            String[] cols = {"ID Transaksi", "Judul Buku", "Tgl Pinjam", "Tenggat Waktu", "Tgl Kembali", "Status", "Keterangan"};
             borrowedTableModel = new DefaultTableModel(new Object[][]{}, cols) {
                 @Override public boolean isCellEditable(int row, int col) { return false; }
             };
@@ -529,32 +602,53 @@ public class MemberDashboard extends JFrame {
         }
 
         private void loadBorrowedData() {
+            borrowedTitleLabel.setText("Pinjaman Saya (Memuat...)");
             borrowedTableModel.setRowCount(0);
-            try {
-                List<Transaction> txs = transactionService.getTransactionsByUser(userId, currentPage, pageSize);
-                for (Transaction tx : txs) {
-                    String statusIndo = tx.getStatus();
-                    if ("Issued".equalsIgnoreCase(statusIndo)) statusIndo = "Dipinjam";
-                    else if ("Returned".equalsIgnoreCase(statusIndo)) statusIndo = "Dikembalikan";
-                    else if ("Lost".equalsIgnoreCase(statusIndo)) statusIndo = "Hilang";
+            if (btnPrevPage != null) btnPrevPage.setEnabled(false);
+            if (btnNextPage != null) btnNextPage.setEnabled(false);
 
-                    borrowedTableModel.addRow(new Object[]{
-                        tx.getTransactionId(), tx.getBookTitle(),
-                        tx.getIssueDate(), tx.getDueDate(),
-                        tx.getReturnDate() == null ? "-" : tx.getReturnDate(),
-                        statusIndo
-                    });
+            new SwingWorker<List<Transaction>, Void>() {
+                @Override
+                protected List<Transaction> doInBackground() {
+                    return transactionService.getTransactionsByUser(userId, currentPage, pageSize);
                 }
-                if (lblPage != null) {
-                    lblPage.setText("Halaman " + currentPage);
-                    btnPrevPage.setEnabled(currentPage > 1);
-                    btnNextPage.setEnabled(txs.size() == pageSize);
+
+                @Override
+                protected void done() {
+                    try {
+                        List<Transaction> txs = get();
+                        java.time.LocalDate today = java.time.LocalDate.now();
+                        for (Transaction tx : txs) {
+                            String statusIndo = tx.getStatus();
+                            String note = "-";
+                            if ("Issued".equalsIgnoreCase(statusIndo)) {
+                                statusIndo = "Dipinjam";
+                                note = formatDueNote(tx.getDueDate(), today);
+                            } else if ("Returned".equalsIgnoreCase(statusIndo)) {
+                                statusIndo = "Dikembalikan";
+                            } else if ("Lost".equalsIgnoreCase(statusIndo)) {
+                                statusIndo = "Hilang";
+                            }
+
+                            borrowedTableModel.addRow(new Object[]{
+                                tx.getTransactionId(), tx.getBookTitle(),
+                                tx.getIssueDate(), tx.getDueDate(),
+                                tx.getReturnDate() == null ? "-" : tx.getReturnDate(),
+                                statusIndo, note
+                            });
+                        }
+                        if (lblPage != null) {
+                            lblPage.setText("Halaman " + currentPage);
+                            btnPrevPage.setEnabled(currentPage > 1);
+                            btnNextPage.setEnabled(txs.size() == pageSize);
+                        }
+                        borrowedTitleLabel.setText("Pinjaman Saya (" + borrowedTableModel.getRowCount() + " data ditampilkan)");
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        borrowedTitleLabel.setText("Pinjaman Saya (Gagal memuat data)");
+                    }
                 }
-                borrowedTitleLabel.setText("Pinjaman Saya (" + borrowedTableModel.getRowCount() + " data ditampilkan)");
-            } catch (Exception e) {
-                e.printStackTrace();
-                borrowedTitleLabel.setText("Pinjaman Saya (Gagal memuat data)");
-            }
+            }.execute();
         }
 
         public void refreshTable() {
@@ -597,7 +691,7 @@ public class MemberDashboard extends JFrame {
 
             add(headerPanel, BorderLayout.NORTH);
 
-            String[] cols = {"ID Denda", "ID Transaksi", "Judul Buku", "Jumlah Denda", "Status", "Diperbarui Pada"};
+            String[] cols = {"ID Denda", "ID Transaksi", "Judul Buku", "Jenis Denda", "Jumlah Denda", "Status", "Diperbarui Pada"};
             finesTableModel = new DefaultTableModel(new Object[][]{}, cols) {
                 @Override public boolean isCellEditable(int row, int col) { return false; }
             };
@@ -629,26 +723,43 @@ public class MemberDashboard extends JFrame {
         }
 
         private void loadFinesData() {
+            finesTitleLabel.setText("Tagihan Denda Saya (Memuat...)");
             finesTableModel.setRowCount(0);
-            try {
-                List<Fine> fines = fineService.getFinesByUser(userId, currentPage, pageSize);
-                for (Fine f : fines) {
-                    String statusIndo = "Paid".equalsIgnoreCase(f.getStatus()) ? "Lunas" : "Belum Lunas";
-                    finesTableModel.addRow(new Object[]{
-                        f.getFineId(), f.getTransactionId(), f.getBookTitle(),
-                        String.format("Rp %,.2f", f.getAmount()), statusIndo, f.getUpdatedAt()
-                    });
+            if (btnPrevPage != null) btnPrevPage.setEnabled(false);
+            if (btnNextPage != null) btnNextPage.setEnabled(false);
+
+            new SwingWorker<List<Fine>, Void>() {
+                @Override
+                protected List<Fine> doInBackground() {
+                    return fineService.getFinesByUser(userId, currentPage, pageSize);
                 }
-                if (lblPage != null) {
-                    lblPage.setText("Halaman " + currentPage);
-                    btnPrevPage.setEnabled(currentPage > 1);
-                    btnNextPage.setEnabled(fines.size() == pageSize);
+
+                @Override
+                protected void done() {
+                    try {
+                        List<Fine> fines = get();
+                        for (Fine f : fines) {
+                            String statusIndo = "Paid".equalsIgnoreCase(f.getStatus()) ? "Lunas" : "Belum Lunas";
+                            String fineTypeIndo = "Lost".equalsIgnoreCase(f.getFineType()) ? "Buku Hilang" : "Keterlambatan";
+                            finesTableModel.addRow(new Object[]{
+                                f.getFineId(), f.getTransactionId(), f.getBookTitle(),
+                                fineTypeIndo,
+                                String.format("Rp %,.2f", f.getAmount()), statusIndo,
+                                f.getUpdatedAt() == null ? "-" : f.getUpdatedAt()
+                            });
+                        }
+                        if (lblPage != null) {
+                            lblPage.setText("Halaman " + currentPage);
+                            btnPrevPage.setEnabled(currentPage > 1);
+                            btnNextPage.setEnabled(fines.size() == pageSize);
+                        }
+                        finesTitleLabel.setText("Tagihan Denda Saya (" + finesTableModel.getRowCount() + " data ditampilkan)");
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        finesTitleLabel.setText("Tagihan Denda Saya (Gagal memuat data)");
+                    }
                 }
-                finesTitleLabel.setText("Tagihan Denda Saya (" + finesTableModel.getRowCount() + " data ditampilkan)");
-            } catch (Exception e) {
-                e.printStackTrace();
-                finesTitleLabel.setText("Tagihan Denda Saya (Gagal memuat data)");
-            }
+            }.execute();
         }
 
         public void refreshTable() {
@@ -668,6 +779,7 @@ public class MemberDashboard extends JFrame {
         private JButton btnPrevPage;
         private JButton btnNextPage;
         private JLabel lblPage;
+        private JTextField txtSearch;
 
         public SearchCatalogPanel() {
             this.bookService = new BookService();
@@ -690,7 +802,7 @@ public class MemberDashboard extends JFrame {
             JPanel controlsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
             controlsPanel.setBackground(UIManager.getColor("Panel.background"));
 
-            JTextField txtSearch = new JTextField(20);
+            txtSearch = new JTextField(20);
             txtSearch.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Cari judul, penulis, kata kunci...");
             txtSearch.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, new com.formdev.flatlaf.icons.FlatSearchIcon());
             txtSearch.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
@@ -699,8 +811,26 @@ public class MemberDashboard extends JFrame {
                 currentPage = 1;
                 loadCatalogData(txtSearch.getText());
             });
+            txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                @Override public void insertUpdate(javax.swing.event.DocumentEvent e) {}
+                @Override public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                    if (txtSearch.getText().trim().isEmpty()) {
+                        currentPage = 1;
+                        loadCatalogData(null);
+                    }
+                }
+                @Override public void changedUpdate(javax.swing.event.DocumentEvent e) {}
+            });
+
+            JButton btnSearch = new JButton("Cari");
+            DesignSystem.applyPrimaryButton(btnSearch);
+            btnSearch.addActionListener(e -> {
+                currentPage = 1;
+                loadCatalogData(txtSearch.getText());
+            });
 
             controlsPanel.add(txtSearch);
+            controlsPanel.add(btnSearch);
             headerPanel.add(controlsPanel, BorderLayout.EAST);
 
             add(headerPanel, BorderLayout.NORTH);
@@ -739,30 +869,48 @@ public class MemberDashboard extends JFrame {
         }
 
         private void loadCatalogData(String searchQuery) {
+            catalogTitleLabel.setText("Katalog Perpustakaan (Memuat...)");
             catalogTableModel.setRowCount(0);
-            try {
-                List<Book> books;
-                if (searchQuery == null || searchQuery.trim().isEmpty()) {
-                    books = bookService.getAllBooks(currentPage, pageSize);
-                } else {
-                    books = bookService.searchBooks(searchQuery.trim(), currentPage, pageSize);
+            if (btnPrevPage != null) btnPrevPage.setEnabled(false);
+            if (btnNextPage != null) btnNextPage.setEnabled(false);
+
+            final String trimmedQuery = searchQuery == null ? "" : searchQuery.trim();
+            new SwingWorker<List<Book>, Void>() {
+                @Override
+                protected List<Book> doInBackground() {
+                    if (trimmedQuery.isEmpty()) {
+                        return bookService.getAllBooks(currentPage, pageSize);
+                    } else {
+                        return bookService.searchBooks(trimmedQuery, currentPage, pageSize);
+                    }
                 }
-                for (Book b : books) {
-                    catalogTableModel.addRow(new Object[]{
-                        b.getTitle(), b.getAuthor(), b.getPublisher(),
-                        b.getCallNumber(), b.getAvailableCopies() + " / " + b.getTotalCopies()
-                    });
+
+                @Override
+                protected void done() {
+                    try {
+                        List<Book> books = get();
+                        for (Book b : books) {
+                            catalogTableModel.addRow(new Object[]{
+                                b.getTitle(), b.getAuthor(), b.getPublisher(),
+                                b.getCallNumber(), b.getAvailableCopies() + " / " + b.getTotalCopies()
+                            });
+                        }
+                        if (lblPage != null) {
+                            lblPage.setText("Halaman " + currentPage);
+                            btnPrevPage.setEnabled(currentPage > 1);
+                            btnNextPage.setEnabled(books.size() == pageSize);
+                        }
+                        catalogTitleLabel.setText("Katalog Perpustakaan (" + catalogTableModel.getRowCount() + " data ditampilkan)");
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        catalogTitleLabel.setText("Katalog Perpustakaan (Gagal memuat data)");
+                    }
                 }
-                if (lblPage != null) {
-                    lblPage.setText("Halaman " + currentPage);
-                    btnPrevPage.setEnabled(currentPage > 1);
-                    btnNextPage.setEnabled(books.size() == pageSize);
-                }
-                catalogTitleLabel.setText("Katalog Perpustakaan (" + catalogTableModel.getRowCount() + " data ditampilkan)");
-            } catch (Exception e) {
-                e.printStackTrace();
-                catalogTitleLabel.setText("Katalog Perpustakaan (Gagal memuat data)");
-            }
+            }.execute();
+        }
+
+        public void refreshTable() {
+            loadCatalogData(txtSearch != null ? txtSearch.getText() : null);
         }
     }
 
@@ -773,6 +921,7 @@ public class MemberDashboard extends JFrame {
         private JPasswordField txtOldPassword;
         private JPasswordField txtNewPassword;
         private JPasswordField txtConfirmPassword;
+        private JButton btnSave;
 
         public MemberSettingsPanel() {
             setLayout(new BorderLayout());
@@ -833,7 +982,7 @@ public class MemberDashboard extends JFrame {
             card.add(Box.createVerticalStrut(20), gbc);
 
             gbc.gridy = row++;
-            JButton btnSave = new JButton("Simpan Perubahan");
+            btnSave = new JButton("Simpan Perubahan");
             DesignSystem.applyPrimaryButton(btnSave);
             btnSave.setFont(DesignSystem.bodyFont(14f, Font.BOLD));
             btnSave.setPreferredSize(new Dimension(0, 44));
@@ -867,20 +1016,33 @@ public class MemberDashboard extends JFrame {
                 return;
             }
 
-            try {
-                boolean success = userService.changePassword(loggedInUser.getUserId(), oldPass, newPass);
-                if (success) {
-                    JOptionPane.showMessageDialog(this, "Kata sandi berhasil diubah!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                    txtOldPassword.setText("");
-                    txtNewPassword.setText("");
-                    txtConfirmPassword.setText("");
-                } else {
-                    JOptionPane.showMessageDialog(this, "Kata sandi lama salah!", "Kesalahan", JOptionPane.ERROR_MESSAGE);
+            btnSave.setEnabled(false);
+            new SwingWorker<Boolean, Void>() {
+                @Override
+                protected Boolean doInBackground() throws Exception {
+                    return userService.changePassword(loggedInUser.getUserId(), oldPass, newPass);
                 }
-            } catch (Exception ex) {
-                ex.printStackTrace();
-                JOptionPane.showMessageDialog(this, "Gagal mengubah kata sandi: " + ex.getMessage(), "Error Database", JOptionPane.ERROR_MESSAGE);
-            }
+
+                @Override
+                protected void done() {
+                    try {
+                        boolean success = get();
+                        if (success) {
+                            JOptionPane.showMessageDialog(MemberSettingsPanel.this, "Kata sandi berhasil diubah!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
+                            txtOldPassword.setText("");
+                            txtNewPassword.setText("");
+                            txtConfirmPassword.setText("");
+                        } else {
+                            JOptionPane.showMessageDialog(MemberSettingsPanel.this, "Kata sandi lama salah!", "Kesalahan", JOptionPane.ERROR_MESSAGE);
+                        }
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        JOptionPane.showMessageDialog(MemberSettingsPanel.this, "Gagal mengubah kata sandi: " + ex.getMessage(), "Error Database", JOptionPane.ERROR_MESSAGE);
+                    } finally {
+                        btnSave.setEnabled(true);
+                    }
+                }
+            }.execute();
         }
     }
 }
