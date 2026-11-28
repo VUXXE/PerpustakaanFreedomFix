@@ -74,7 +74,6 @@ public class MemberRoomBookingPanel extends JPanel {
         lblMemberBadge.setOpaque(true);
         lblMemberBadge.setBackground(new Color(0xFDECEA));
         lblMemberBadge.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
-        lblMemberBadge.putClientProperty(FlatClientProperties.STYLE, "arc: 10");
         headerPanel.add(lblMemberBadge, BorderLayout.EAST);
 
         add(headerPanel, BorderLayout.NORTH);
@@ -235,9 +234,18 @@ public class MemberRoomBookingPanel extends JPanel {
                     RoomBookingService.BookingResult res = get();
                     if (res.success) {
                         lblFeedback.setForeground(DesignSystem.SUCCESS);
-                        lblFeedback.setText("✓ " + res.message + " — Cek tab 'Reservasi Saya'.");
+                        lblFeedback.setText("✓ " + res.message);
                         slotPicker.clearSelection();
                         refreshData();
+                        if (tabs != null) {
+                            tabs.setSelectedIndex(1);
+                        }
+                        JOptionPane.showMessageDialog(
+                                MemberRoomBookingPanel.this,
+                                res.message + "\n\nTunjukkan ID Card QR Anda ke petugas saat tiba di ruang diskusi.",
+                                "Reservasi Berhasil",
+                                JOptionPane.INFORMATION_MESSAGE
+                        );
                     } else {
                         lblFeedback.setForeground(DesignSystem.ERROR);
                         lblFeedback.setText("✕ " + res.message);
