@@ -39,6 +39,12 @@ public final class MemberAutocompleteHelper {
                 lblMemberPreview.setText(previewText);
             }
         }
+
+        public void setTextSilently(String text) {
+            suppressSuggest = true;
+            txtMemberInput.setText(text);
+            suppressSuggest = false;
+        }
     }
 
     private MemberAutocompleteHelper() {}

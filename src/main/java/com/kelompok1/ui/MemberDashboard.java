@@ -189,10 +189,6 @@ public class MemberDashboard extends JFrame {
             add(Box.createVerticalStrut(8));
             add(btnCatalog);
             add(Box.createVerticalStrut(8));
-            add(btnBorrowed);
-            add(Box.createVerticalStrut(8));
-            add(btnFines);
-            add(Box.createVerticalStrut(8));
             add(btnSettings);
             add(Box.createVerticalGlue());
 
@@ -392,12 +388,15 @@ public class MemberDashboard extends JFrame {
 
         private void initComponents() {
             // Welcome Banner
-            JPanel welcomePanel = new JPanel();
-            welcomePanel.setLayout(new BoxLayout(welcomePanel, BoxLayout.Y_AXIS));
+            JPanel welcomePanel = new JPanel(new BorderLayout(16, 0));
             welcomePanel.setOpaque(true);
             welcomePanel.setBackground(DesignSystem.PRIMARY);
             welcomePanel.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
             welcomePanel.setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
+
+            JPanel welcomeTextPanel = new JPanel();
+            welcomeTextPanel.setLayout(new BoxLayout(welcomeTextPanel, BoxLayout.Y_AXIS));
+            welcomeTextPanel.setOpaque(false);
 
             JLabel lblGreeting = new JLabel("Halo, " + user.getFullName() + "!");
             lblGreeting.setFont(DesignSystem.displayFont(28f, Font.BOLD));
@@ -411,54 +410,84 @@ public class MemberDashboard extends JFrame {
             lblSubGreeting.setForeground(new Color(255, 255, 255, 220));
             lblSubGreeting.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            welcomePanel.add(lblGreeting);
-            welcomePanel.add(Box.createVerticalStrut(8));
-            welcomePanel.add(lblSubGreeting);
+            welcomeTextPanel.add(lblGreeting);
+            welcomeTextPanel.add(Box.createVerticalStrut(8));
+            welcomeTextPanel.add(lblSubGreeting);
+
+            JButton btnShowQr = new JButton("ID Card Digital");
+            btnShowQr.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
+            btnShowQr.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            btnShowQr.putClientProperty(FlatClientProperties.STYLE,
+                    "background: #ffffff; foreground: #86000d; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 10; margin: 10, 16, 10, 16; font: bold");
+            btnShowQr.addActionListener(e -> QrCodeHelper.showMemberIdCardDialog(this, user));
+
+            JPanel qrBtnWrapper = new JPanel(new GridBagLayout());
+            qrBtnWrapper.setOpaque(false);
+            qrBtnWrapper.add(btnShowQr);
+
+            welcomePanel.add(welcomeTextPanel, BorderLayout.CENTER);
+            welcomePanel.add(qrBtnWrapper, BorderLayout.EAST);
 
             add(welcomePanel, BorderLayout.NORTH);
 
-            // Stats Container
+            // Facility & Policy Container
             JPanel statsContainer = new JPanel(new GridLayout(1, 2, 24, 0));
             statsContainer.setOpaque(false);
 
-            // Card 1: Active Loans
-            JPanel cardLoans = createStatCard("Buku Sedang Dipinjam (Maks. Kuota)", new Color(0x005fb0));
-            lblActiveLoans = new JLabel("...");
-            lblActiveLoans.setFont(DesignSystem.displayFont(34f, Font.BOLD));
-            lblActiveLoans.setForeground(DesignSystem.ON_SURFACE);
-            cardLoans.add(lblActiveLoans, BorderLayout.CENTER);
-            statsContainer.add(cardLoans);
+            // Card 1: Open Access Policy
+            JPanel cardOpenAccess = createStatCard("Layanan Perpustakaan (Open Access)", DesignSystem.PRIMARY);
+            JLabel lblPolicy = new JLabel("Baca di Tempat");
+            lblPolicy.setFont(DesignSystem.displayFont(26f, Font.BOLD));
+            lblPolicy.setForeground(DesignSystem.ON_SURFACE);
+            JLabel lblPolicySub = new JLabel("Tidak melayani peminjaman ke luar • Keanggotaan gratis seumur hidup");
+            lblPolicySub.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+            lblPolicySub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            cardOpenAccess.add(lblPolicy, BorderLayout.CENTER);
+            cardOpenAccess.add(lblPolicySub, BorderLayout.SOUTH);
+            statsContainer.add(cardOpenAccess);
 
-            // Card 2: Pending Fines
-            JPanel cardFines = createStatCard("Total Denda Belum Dibayar", new Color(0xba1a1a));
-            lblPendingFines = new JLabel("...");
-            lblPendingFines.setFont(DesignSystem.displayFont(34f, Font.BOLD));
-            lblPendingFines.setForeground(DesignSystem.ON_SURFACE);
-            cardFines.add(lblPendingFines, BorderLayout.CENTER);
-            statsContainer.add(cardFines);
+            // Card 2: Facilities
+            JPanel cardFacilities = createStatCard("Fasilitas Pengunjung", new Color(0x006619));
+            JLabel lblFac = new JLabel("Wi-Fi Gratis & Ruang Diskusi");
+            lblFac.setFont(DesignSystem.displayFont(24f, Font.BOLD));
+            lblFac.setForeground(DesignSystem.ON_SURFACE);
+            JLabel lblFacSub = new JLabel("Akses Wi-Fi gratis • Ruang diskusi berkapasitas 8 orang");
+            lblFacSub.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+            lblFacSub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            cardFacilities.add(lblFac, BorderLayout.CENTER);
+            cardFacilities.add(lblFacSub, BorderLayout.SOUTH);
+            statsContainer.add(cardFacilities);
 
-            // Active Loans Due-Soon Table Card
-            JPanel activeLoansCard = UIUtils.createCardPanel(new BorderLayout(0, 12));
-            activeLoansCard.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+            // Service Info Card
+            JPanel infoCard = UIUtils.createCardPanel(new BorderLayout(0, 12));
+            infoCard.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
-            JLabel lblActiveTitle = new JLabel("Pinjaman Aktif & Jatuh Tempo");
-            lblActiveTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
-            activeLoansCard.add(lblActiveTitle, BorderLayout.NORTH);
+            JLabel lblInfoTitle = new JLabel("Informasi Layanan & Ketentuan Pengunjung");
+            lblInfoTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
+            infoCard.add(lblInfoTitle, BorderLayout.NORTH);
 
-            String[] cols = {"Judul Buku", "Tgl Pinjam", "Tenggat Waktu", "Keterangan"};
-            activeLoansTableModel = new DefaultTableModel(new Object[][]{}, cols) {
-                @Override public boolean isCellEditable(int row, int col) { return false; }
+            JPanel infoList = new JPanel();
+            infoList.setLayout(new BoxLayout(infoList, BoxLayout.Y_AXIS));
+            infoList.setOpaque(false);
+            String[] points = {
+                    "• Keanggotaan Gratis Seumur Hidup: Kartu anggota (ID Card Digital / QR) berlaku tanpa masa kedaluwarsa.",
+                    "• Scan Kedatangan: Tunjukkan QR pada ID Card Digital di layar Scan Pengunjung saat tiba di perpustakaan.",
+                    "• Murni Baca di Tempat (Open Access): Pengunjung bebas mencari dan membaca seluruh koleksi di area perpustakaan (tidak ada peminjaman ke luar).",
+                    "• Fasilitas Tersedia: Akses Wi-Fi gratis untuk seluruh pengunjung serta Ruang Diskusi berkapasitas ±8 orang untuk rapat atau diskusi kelompok."
             };
-            JTable activeTable = UIUtils.createStyledTable(new Object[][]{}, cols);
-            activeTable.setModel(activeLoansTableModel);
-            JScrollPane scroll = new JScrollPane(activeTable);
-            scroll.setBorder(BorderFactory.createEmptyBorder());
-            activeLoansCard.add(scroll, BorderLayout.CENTER);
+            for (String p : points) {
+                JLabel lbl = new JLabel("<html>" + p + "</html>");
+                lbl.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
+                lbl.setForeground(DesignSystem.ON_SURFACE);
+                lbl.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
+                infoList.add(lbl);
+            }
+            infoCard.add(infoList, BorderLayout.CENTER);
 
             JPanel centerPanel = new JPanel(new BorderLayout(0, 24));
             centerPanel.setOpaque(false);
             centerPanel.add(statsContainer, BorderLayout.NORTH);
-            centerPanel.add(activeLoansCard, BorderLayout.CENTER);
+            centerPanel.add(infoCard, BorderLayout.CENTER);
 
             add(centerPanel, BorderLayout.CENTER);
         }
@@ -481,44 +510,7 @@ public class MemberDashboard extends JFrame {
         }
 
         public void refreshData() {
-            new SwingWorker<Void, Void>() {
-                int activeLoans;
-                int maxLimit = 3;
-                double pendingFines;
-                List<Transaction> recentTxs;
-
-                @Override
-                protected Void doInBackground() {
-                    activeLoans = transactionService.getActiveLoansCount(user.getUserId());
-                    pendingFines = fineService.getTotalPendingFeesByUser(user.getUserId());
-                    try {
-                        maxLimit = Integer.parseInt(settingsService.getSetting("max_borrow_limit", "3"));
-                    } catch (NumberFormatException ignored) {}
-                    recentTxs = transactionService.getTransactionsByUser(user.getUserId(), 1, 20);
-                    return null;
-                }
-
-                @Override
-                protected void done() {
-                    try {
-                        get();
-                        lblActiveLoans.setText(activeLoans + " / " + maxLimit);
-                        lblPendingFines.setText(String.format("Rp %,.0f", pendingFines));
-
-                        activeLoansTableModel.setRowCount(0);
-                        java.time.LocalDate today = java.time.LocalDate.now();
-                        for (Transaction tx : recentTxs) {
-                            if (!"Issued".equalsIgnoreCase(tx.getStatus())) continue;
-                            String note = formatDueNote(tx.getDueDate(), today);
-                            activeLoansTableModel.addRow(new Object[]{
-                                tx.getBookTitle(), tx.getIssueDate(), tx.getDueDate(), note
-                            });
-                        }
-                    } catch (Exception ex) {
-                        ex.printStackTrace();
-                    }
-                }
-            }.execute();
+            // Open-access reading-only mode: no external loan/fine polling needed
         }
     }
 

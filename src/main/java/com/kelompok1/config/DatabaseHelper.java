@@ -158,6 +158,22 @@ public class DatabaseHelper {
                     "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE" +
                     ");");
 
+            // 7. DISCUSSION ROOM BOOKINGS TABLE (Capacity: 8 people)
+            stmt.execute("CREATE TABLE IF NOT EXISTS room_bookings (" +
+                    "booking_id INT AUTO_INCREMENT PRIMARY KEY, " +
+                    "user_id INT NOT NULL, " +
+                    "member_code VARCHAR(50), " +
+                    "room_name VARCHAR(100) NOT NULL DEFAULT 'Ruang Diskusi (Kapasitas 8 Orang)', " +
+                    "booking_date DATE NOT NULL, " +
+                    "start_time TIME NOT NULL, " +
+                    "end_time TIME NOT NULL, " +
+                    "participant_count INT NOT NULL DEFAULT 1 CHECK (participant_count BETWEEN 1 AND 8), " +
+                    "purpose VARCHAR(255), " +
+                    "status VARCHAR(30) NOT NULL DEFAULT 'Booked' CHECK(status IN ('Booked', 'In Use', 'Completed', 'Cancelled')), " +
+                    "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+                    "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE" +
+                    ");");
+
             // Helpful indexes for query performance (ignored if already exist)
             executeIgnoreError(stmt, "CREATE INDEX idx_tx_status_due ON transactions (status, due_date);");
             executeIgnoreError(stmt, "CREATE INDEX idx_tx_user ON transactions (user_id);");
@@ -168,6 +184,8 @@ public class DatabaseHelper {
             executeIgnoreError(stmt, "CREATE INDEX idx_visits_date ON visits (visit_date);");
             executeIgnoreError(stmt, "CREATE INDEX idx_visits_category ON visits (visitor_category);");
             executeIgnoreError(stmt, "CREATE INDEX idx_visits_user ON visits (user_id);");
+            executeIgnoreError(stmt, "CREATE INDEX idx_room_bookings_date ON room_bookings (booking_date, start_time, end_time);");
+            executeIgnoreError(stmt, "CREATE INDEX idx_room_bookings_user ON room_bookings (user_id);");
 
             // Seed default settings if empty
             stmt.execute("INSERT IGNORE INTO settings (`key`, value) VALUES ('fine_rate', '5000');");

@@ -3,6 +3,7 @@ package com.kelompok1.ui.panel;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.kelompok1.model.User;
 import com.kelompok1.service.UserService;
+import com.kelompok1.ui.QrCodeHelper;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
@@ -42,6 +43,7 @@ public class MembersPanel extends JPanel {
     private JComboBox<String> comboVisitorCategory;
     private JTextField txtAddress;
     private JButton btnDeleteUser;
+    private JButton btnShowQr;
     private JButton btnEdit;
     private JButton btnSave;
     private JLabel lblError;
@@ -241,6 +243,25 @@ public class MembersPanel extends JPanel {
         DesignSystem.applyDangerButton(btnDeleteUser);
         btnDeleteUser.setEnabled(false);
         buttonPanel.add(btnDeleteUser);
+
+        btnShowQr = new JButton("ID Card Digital");
+        DesignSystem.applySecondaryButton(btnShowQr);
+        btnShowQr.setEnabled(false);
+        btnShowQr.addActionListener(e -> {
+            int selectedRow = usersTable.getSelectedRow();
+            if (selectedRow != -1) {
+                User selectedUser = new User();
+                selectedUser.setMemberCode(String.valueOf(usersTableModel.getValueAt(selectedRow, 1)));
+                selectedUser.setUsername(String.valueOf(usersTableModel.getValueAt(selectedRow, 2)));
+                selectedUser.setFullName(String.valueOf(usersTableModel.getValueAt(selectedRow, 3)));
+                selectedUser.setVisitorCategory(String.valueOf(usersTableModel.getValueAt(selectedRow, 4)));
+                selectedUser.setEmail(String.valueOf(usersTableModel.getValueAt(selectedRow, 5)));
+                selectedUser.setPhone(String.valueOf(usersTableModel.getValueAt(selectedRow, 6)));
+                selectedUser.setStatus(String.valueOf(usersTableModel.getValueAt(selectedRow, 9)));
+                QrCodeHelper.showMemberIdCardDialog(this, selectedUser);
+            }
+        });
+        buttonPanel.add(btnShowQr);
         
         btnEdit = new JButton("Edit");
         DesignSystem.applySecondaryButton(btnEdit);
@@ -364,6 +385,7 @@ public class MembersPanel extends JPanel {
             boolean hasSelection = selectedRow != -1;
             btnEdit.setEnabled(hasSelection);
             btnDeleteUser.setEnabled(hasSelection);
+            btnShowQr.setEnabled(hasSelection);
         });
 
         // Double-click row to edit

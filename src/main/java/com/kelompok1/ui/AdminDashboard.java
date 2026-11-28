@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatSearchIcon;
 import com.kelompok1.model.User;
 import com.kelompok1.ui.panel.DashboardPanel;
+import com.kelompok1.ui.panel.DiscussionRoomPanel;
 import com.kelompok1.ui.panel.MembersPanel;
 import com.kelompok1.ui.panel.BooksPanel;
 import com.kelompok1.ui.panel.TransactionsPanel;
@@ -128,6 +129,7 @@ public class AdminDashboard extends JFrame {
         BooksPanel booksPanel = new BooksPanel();
         TransactionsPanel transactionsPanel = new TransactionsPanel();
         VisitsPanel visitsPanel = new VisitsPanel();
+        DiscussionRoomPanel discussionRoomPanel = new DiscussionRoomPanel();
         FinesPanel finesPanel = new FinesPanel();
         ReportsPanel reportsPanel = new ReportsPanel();
 
@@ -136,6 +138,7 @@ public class AdminDashboard extends JFrame {
         mainContent.add(booksPanel, "Books");
         mainContent.add(transactionsPanel, "Transactions");
         mainContent.add(visitsPanel, "Visits");
+        mainContent.add(discussionRoomPanel, "DiscussionRoom");
         mainContent.add(finesPanel, "Fines");
         mainContent.add(reportsPanel, "Reports");
         mainContent.add(new SettingsPanel(), "Settings");
@@ -143,10 +146,11 @@ public class AdminDashboard extends JFrame {
         txtSearch.addActionListener(e -> {
             String q = txtSearch.getText().trim();
             switch (activeCard) {
-                case "Members"      -> { membersPanel.setSearchQuery(q); }
-                case "Transactions" -> { transactionsPanel.setSearchQuery(q); }
-                case "Visits"       -> { visitsPanel.setSearchQuery(q); }
-                case "Fines"        -> { finesPanel.setSearchQuery(q); }
+                case "Members"        -> { membersPanel.setSearchQuery(q); }
+                case "Transactions"   -> { transactionsPanel.setSearchQuery(q); }
+                case "Visits"         -> { visitsPanel.setSearchQuery(q); }
+                case "DiscussionRoom" -> { discussionRoomPanel.setSearchQuery(q); }
+                case "Fines"          -> { finesPanel.setSearchQuery(q); }
                 default             -> {
                     cardLayout.show(mainContent, "Books");
                     sidebar.setSelectedTab("Books");
@@ -169,6 +173,7 @@ public class AdminDashboard extends JFrame {
         private final SidebarNavButton btnAddBooks;
         private final SidebarNavButton btnCheckout;
         private final SidebarNavButton btnVisits;
+        private final SidebarNavButton btnRoom;
         private final SidebarNavButton btnFines;
         private final SidebarNavButton btnReports;
         private final SidebarNavButton btnSettings;
@@ -219,8 +224,9 @@ public class AdminDashboard extends JFrame {
             btnMembers   = createNavButton("Members",        "Members",      IconType.USERS);
             btnAddBooks  = createNavButton("Manajemen Buku", "Books",        IconType.BOOK);
             btnCheckout  = createNavButton("Transaksi",      "Transactions", IconType.TRANSACTION);
-            btnVisits    = createNavButton("Kunjungan",      "Visits",       IconType.VISITS);
-            btnFines     = createNavButton("Denda",          "Fines",        IconType.FINE);
+            btnVisits    = createNavButton("Kunjungan",      "Visits",         IconType.VISITS);
+            btnRoom      = createNavButton("Ruang Diskusi",  "DiscussionRoom", IconType.ROOM);
+            btnFines     = createNavButton("Denda",          "Fines",          IconType.FINE);
             btnReports   = createNavButton("Laporan",        "Reports",      IconType.DOCUMENT);
             btnSettings  = createNavButton("Pengaturan",     "Settings",     IconType.SETTINGS);
 
@@ -229,6 +235,7 @@ public class AdminDashboard extends JFrame {
             group.add(btnAddBooks);
             group.add(btnCheckout);
             group.add(btnVisits);
+            group.add(btnRoom);
             group.add(btnFines);
             group.add(btnReports);
             group.add(btnSettings);
@@ -243,6 +250,8 @@ public class AdminDashboard extends JFrame {
             add(btnCheckout);
             add(Box.createVerticalStrut(8));
             add(btnVisits);
+            add(Box.createVerticalStrut(8));
+            add(btnRoom);
             add(Box.createVerticalStrut(8));
             add(btnFines);
             add(Box.createVerticalStrut(8));
@@ -300,14 +309,15 @@ public class AdminDashboard extends JFrame {
                 case "Members"      -> btnMembers.setSelected(true);
                 case "Books"        -> btnAddBooks.setSelected(true);
                 case "Transactions" -> btnCheckout.setSelected(true);
-                case "Visits"       -> btnVisits.setSelected(true);
-                case "Fines"        -> btnFines.setSelected(true);
+                case "Visits"         -> btnVisits.setSelected(true);
+                case "DiscussionRoom" -> btnRoom.setSelected(true);
+                case "Fines"          -> btnFines.setSelected(true);
                 case "Reports"      -> btnReports.setSelected(true);
                 case "Settings"     -> btnSettings.setSelected(true);
             }
         }
 
-        private enum IconType { HOME, USERS, BOOK, TRANSACTION, VISITS, FINE, DOCUMENT, SETTINGS, LOGOUT }
+        private enum IconType { HOME, USERS, BOOK, TRANSACTION, VISITS, ROOM, FINE, DOCUMENT, SETTINGS, LOGOUT }
 
         private static class SidebarIcon implements Icon {
             private final IconType type;
@@ -353,6 +363,11 @@ public class AdminDashboard extends JFrame {
                         g2.drawLine(7, 8, 13, 8);
                         g2.drawLine(10, 8, 10, 14);
                         g2.drawOval(8, 1, 4, 3);
+                    }
+                    case ROOM -> {
+                        g2.drawRoundRect(2, 4, 16, 11, 3, 3);
+                        g2.drawLine(6, 17, 14, 17);
+                        g2.drawLine(10, 15, 10, 17);
                     }
                     case FINE -> {
                         g2.drawOval(3, 3, 14, 14);

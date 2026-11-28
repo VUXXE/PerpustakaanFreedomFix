@@ -10,6 +10,9 @@ import com.kelompok1.util.DesignSystem;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -18,6 +21,7 @@ public class LoginView extends JFrame {
 
     private static final String CARD_LOGIN = "LOGIN";
     private static final String CARD_SCAN = "SCAN";
+    private static final String CARD_REGISTER = "REGISTER";
 
     private static final Color SUCCESS_BG = new Color(0xe8f5e9);
     private static final Color SUCCESS_BORDER = new Color(0xa5d6a7);
@@ -30,21 +34,35 @@ public class LoginView extends JFrame {
     private JLabel lblError;
 
     private JTextField txtScanMember;
-    private JComboBox<String> comboScanCategory;
     private JButton btnScanCheckIn;
+    private JButton btnToggleCamera;
     private JPanel previewBanner;
     private JLabel lblScanPreview;
     private JPanel feedbackBanner;
     private JLabel lblScanFeedback;
-    private JLabel lblTodayVisitsBadge;
     private MemberAutocompleteHelper.Controller scanAutocomplete;
+
+    private JTextField txtRegFullName;
+    private JTextField txtRegUsername;
+    private JTextField txtRegEmail;
+    private JTextField txtRegPhone;
+    private JComboBox<String> comboRegCategory;
+    private JPasswordField txtRegPassword;
+    private JTextField txtRegAddress;
+    private JButton btnRegister;
+    private JLabel lblRegFeedback;
 
     private JButton btnModeLogin;
     private JButton btnModeScan;
+    private JButton btnModeRegister;
     private CardLayout modeCardLayout;
     private JPanel modeCardPanel;
     private JPanel rightPanel;
-    private boolean isScanMode = false;
+    private String activeMode = CARD_LOGIN;
+
+    private final CameraQrScanner cameraScanner = new CameraQrScanner();
+    private volatile BufferedImage cameraFrame = null;
+    private boolean cameraStarting = false;
 
     private final UserService userService;
     private final VisitService visitService;
@@ -57,6 +75,12 @@ public class LoginView extends JFrame {
         setSize(1040, 660);
         setLocationRelativeTo(null);
         setResizable(false);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                cameraScanner.stop();
+            }
+        });
         initComponents();
     }
 
@@ -94,26 +118,33 @@ public class LoginView extends JFrame {
         } catch (Exception ignored) {}
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        // Segmented Mode Switcher (Masuk Akun | Scan Pengunjung)
-        JPanel switcherPanel = new JPanel(new GridLayout(1, 2, 6, 0));
-        switcherPanel.setBackground(DesignSystem.SURFACE_CONTAINER_LOW);
+        // Segmented Mode Switcher (Masuk Akun | Scan Pengunjung | Daftar Anggota)
+        JPanel switcherPanel = new JPanel(new GridLayout(1, 3, 4, 0));
+        switcherPanel.setBackground(DesignSystem.SURFACE_CONTAINER);
         switcherPanel.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         switcherPanel.putClientProperty(FlatClientProperties.STYLE, "arc: 12");
-        switcherPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+        switcherPanel.setPreferredSize(new Dimension(100, 44));
+        switcherPanel.setMinimumSize(new Dimension(100, 44));
+        switcherPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         switcherPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        btnModeLogin = new JButton("Masuk Akun");
-        btnModeScan = new JButton("Scan Pengunjung");
-        btnModeLogin.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
-        btnModeScan.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
+        btnModeLogin = new JButton("Masuk");
+        btnModeScan = new JButton("Scan QR");
+        btnModeRegister = new JButton("Daftar Gratis");
+        btnModeLogin.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
+        btnModeScan.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
+        btnModeRegister.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         btnModeLogin.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btnModeScan.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnModeRegister.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         btnModeLogin.addActionListener(e -> switchMode(CARD_LOGIN));
         btnModeScan.addActionListener(e -> switchMode(CARD_SCAN));
+        btnModeRegister.addActionListener(e -> switchMode(CARD_REGISTER));
 
         switcherPanel.add(btnModeLogin);
         switcherPanel.add(btnModeScan);
+        switcherPanel.add(btnModeRegister);
 
         // Card Container
         modeCardLayout = new CardLayout();
@@ -123,6 +154,7 @@ public class LoginView extends JFrame {
 
         modeCardPanel.add(buildLoginCard(), CARD_LOGIN);
         modeCardPanel.add(buildScanCard(), CARD_SCAN);
+        modeCardPanel.add(buildRegisterCard(), CARD_REGISTER);
 
         containerPanel.add(lblTitle);
         containerPanel.add(Box.createVerticalStrut(18));
@@ -161,13 +193,70 @@ public class LoginView extends JFrame {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
+                if (CARD_SCAN.equals(activeMode) && (cameraFrame != null || cameraStarting)) {
+                    if (cameraFrame != null) {
+                        drawCoverImage(g2, cameraFrame);
+                    } else {
+                        g2.setColor(new Color(18, 18, 20));
+                        g2.fillRect(0, 0, getWidth(), getHeight());
+                    }
+
+                    // Subtle vignette for overlay readability
+                    GradientPaint camOverlay = new GradientPaint(
+                            0, 0, new Color(0, 0, 0, 95),
+                            0, getHeight(), new Color(0, 0, 0, 150)
+                    );
+                    g2.setPaint(camOverlay);
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+
+                    // Top-left live camera badge
+                    String liveText = cameraFrame != null ? "● KAMERA QR AKTIF" : "MENYIAPKAN KAMERA...";
+                    g2.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
+                    FontMetrics liveFm = g2.getFontMetrics();
+                    int liveW = liveFm.stringWidth(liveText) + 24;
+                    g2.setColor(cameraFrame != null ? new Color(134, 0, 13, 215) : new Color(40, 40, 44, 215));
+                    g2.fillRoundRect(32, 28, liveW, 28, 14, 14);
+                    g2.setColor(Color.WHITE);
+                    g2.drawString(liveText, 44, 46);
+
+                    // Center QR viewfinder brackets
+                    int boxSize = 220;
+                    int bx = (getWidth() - boxSize) / 2;
+                    int by = (getHeight() - boxSize) / 2 - 10;
+                    int corner = 28;
+                    g2.setColor(new Color(255, 255, 255, 220));
+                    g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    // Top-left
+                    g2.drawLine(bx, by + corner, bx, by);
+                    g2.drawLine(bx, by, bx + corner, by);
+                    // Top-right
+                    g2.drawLine(bx + boxSize - corner, by, bx + boxSize, by);
+                    g2.drawLine(bx + boxSize, by, bx + boxSize, by + corner);
+                    // Bottom-left
+                    g2.drawLine(bx, by + boxSize - corner, bx, by + boxSize);
+                    g2.drawLine(bx, by + boxSize, bx + corner, by + boxSize);
+                    // Bottom-right
+                    g2.drawLine(bx + boxSize - corner, by + boxSize, bx + boxSize, by + boxSize);
+                    g2.drawLine(bx + boxSize, by + boxSize - corner, bx + boxSize, by + boxSize);
+
+                    // Bottom instruction pill
+                    String hint = "Arahkan QR Code kartu anggota ke dalam kotak";
+                    g2.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
+                    FontMetrics hintFm = g2.getFontMetrics();
+                    int hintW = hintFm.stringWidth(hint) + 32;
+                    int hx = (getWidth() - hintW) / 2;
+                    int hy = getHeight() - 62;
+                    g2.setColor(new Color(0, 0, 0, 165));
+                    g2.fillRoundRect(hx, hy, hintW, 34, 17, 17);
+                    g2.setColor(Color.WHITE);
+                    g2.drawString(hint, hx + 16, hy + 22);
+
+                    g2.dispose();
+                    return;
+                }
+
                 if (bgImage != null) {
-                    double pa = (double) getWidth() / getHeight();
-                    double ia = (double) bgImage.getWidth(null) / bgImage.getHeight(null);
-                    int w, h, x, y;
-                    if (pa > ia) { w = getWidth(); h = (int)(getWidth() / ia); x = 0; y = (getHeight() - h) / 2; }
-                    else         { h = getHeight(); w = (int)(getHeight() * ia); y = 0; x = (getWidth() - w) / 2; }
-                    g2.drawImage(bgImage, x, y, w, h, this);
+                    drawCoverImage(g2, bgImage);
                 } else {
                     GradientPaint gp = new GradientPaint(
                             0, 0, DesignSystem.PRIMARY,
@@ -199,9 +288,22 @@ public class LoginView extends JFrame {
 
                 // Bottom editorial block
                 int baseBottomY = getHeight() - 54;
-                String subcopy = isScanMode
-                        ? "Layanan Check-in Mandiri — Scan kartu anggota atau masukkan kode anggota untuk mencatat kunjungan harian."
-                        : "Kelola koleksi buku, sirkulasi peminjaman, denda, serta statistik kunjungan dalam satu sistem terpadu.";
+                String subcopy;
+                String headline;
+                String badge;
+                if (CARD_SCAN.equals(activeMode)) {
+                    badge = "KIOSK KUNJUNGAN HARIAN";
+                    headline = "Check-in Pengunjung";
+                    subcopy = "Scan kartu anggota untuk mencatat kunjungan harian sebelum membaca di tempat atau menggunakan ruang diskusi.";
+                } else if (CARD_REGISTER.equals(activeMode)) {
+                    badge = "KEANGGOTAAN GRATIS SEUMUR HIDUP";
+                    headline = "Daftar Anggota Baru";
+                    subcopy = "Pendaftaran gratis tanpa masa kedaluwarsa. Nikmati akses baca di tempat (open access), Wi-Fi gratis, & ruang diskusi 8 orang.";
+                } else {
+                    badge = "LAYANAN BACA DI TEMPAT (OPEN ACCESS)";
+                    headline = "Perpustakaan Freedom";
+                    subcopy = "Bebas membaca seluruh koleksi di tempat tanpa peminjaman ke luar, dilengkapi Wi-Fi gratis & ruang diskusi berkapasitas 8 orang.";
+                }
 
                 g2.setFont(DesignSystem.bodyFont(13.5f, Font.PLAIN));
                 java.util.List<String> lines = wrapText(subcopy, g2.getFontMetrics(), maxTextWidth);
@@ -213,19 +315,26 @@ public class LoginView extends JFrame {
                 }
 
                 // Headline
-                String headline = isScanMode ? "Check-in Pengunjung" : "Perpustakaan Freedom";
                 g2.setFont(DesignSystem.displayFont(28f, Font.BOLD));
                 g2.setColor(Color.WHITE);
                 int headlineY = subStartY - 26;
                 g2.drawString(headline, padX, headlineY);
 
                 // Institutional tag above headline
-                String badge = isScanMode ? "KIOSK KUNJUNGAN HARIAN" : "SISTEM APLIKASI ADMINISTRASI";
                 g2.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
                 g2.setColor(new Color(255, 196, 196));
                 g2.drawString(badge, padX, headlineY - 34);
 
                 g2.dispose();
+            }
+
+            private void drawCoverImage(Graphics2D g2, Image img) {
+                double pa = (double) getWidth() / getHeight();
+                double ia = (double) img.getWidth(null) / img.getHeight(null);
+                int w, h, x, y;
+                if (pa > ia) { w = getWidth(); h = (int)(getWidth() / ia); x = 0; y = (getHeight() - h) / 2; }
+                else         { h = getHeight(); w = (int)(getHeight() * ia); y = 0; x = (getWidth() - w) / 2; }
+                g2.drawImage(img, x, y, w, h, this);
             }
 
             private java.util.List<String> wrapText(String text, FontMetrics fm, int maxWidth) {
@@ -280,7 +389,8 @@ public class LoginView extends JFrame {
         txtUsername = new JTextField(20);
         txtUsername.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Masukkan nama pengguna");
         txtUsername.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        txtUsername.putClientProperty(FlatClientProperties.STYLE, "margin: 8, 12, 8, 12; arc: 10");
+        txtUsername.putClientProperty(FlatClientProperties.STYLE, "margin: 8, 12, 8, 12; arc: 10; focusedBorderColor: #86000d; focusColor: #86000d33");
+        txtUsername.setPreferredSize(new Dimension(100, 44));
         txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         txtUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -291,7 +401,8 @@ public class LoginView extends JFrame {
 
         txtPassword = new JPasswordField(20);
         txtPassword.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Masukkan kata sandi");
-        txtPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true; margin: 8, 12, 8, 12; arc: 10");
+        txtPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true; margin: 8, 12, 8, 12; arc: 10; focusedBorderColor: #86000d; focusColor: #86000d33");
+        txtPassword.setPreferredSize(new Dimension(100, 44));
         txtPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         txtPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -304,8 +415,12 @@ public class LoginView extends JFrame {
         btnLogin.setFont(DesignSystem.bodyFont(14f, Font.BOLD));
         DesignSystem.applyPrimaryButton(btnLogin);
         btnLogin.putClientProperty(FlatClientProperties.STYLE,
-                "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 10; font: bold");
+                "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; " +
+                "default.borderWidth: 0; default.background: #86000d; default.foreground: #ffffff; " +
+                "arc: 10; margin: 10, 18, 10, 18; font: bold");
         btnLogin.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnLogin.setPreferredSize(new Dimension(100, 46));
+        btnLogin.setMinimumSize(new Dimension(100, 46));
         btnLogin.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         btnLogin.addActionListener(this::handleLogin);
 
@@ -348,12 +463,13 @@ public class LoginView extends JFrame {
         lblMember.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtScanMember = new JTextField(20);
-        txtScanMember.setFont(DesignSystem.bodyFont(14f, Font.PLAIN));
+        txtScanMember.setFont(DesignSystem.bodyFont(13.5f, Font.PLAIN));
         txtScanMember.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Scan kartu atau ketik Kode (misal: MEM-0001)");
         txtScanMember.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, new FlatSearchIcon());
         txtScanMember.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        txtScanMember.putClientProperty(FlatClientProperties.STYLE, "margin: 8, 12, 8, 12; arc: 10");
-        txtScanMember.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+        txtScanMember.putClientProperty(FlatClientProperties.STYLE, "margin: 8, 12, 8, 12; arc: 10; focusedBorderColor: #86000d; focusColor: #86000d33");
+        txtScanMember.setPreferredSize(new Dimension(100, 44));
+        txtScanMember.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         txtScanMember.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         // Styled member preview strip
@@ -361,6 +477,7 @@ public class LoginView extends JFrame {
         previewBanner.setBackground(DesignSystem.SURFACE_CONTAINER_LOW);
         previewBanner.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
         previewBanner.putClientProperty(FlatClientProperties.STYLE, "arc: 10");
+        previewBanner.setPreferredSize(new Dimension(100, 38));
         previewBanner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         previewBanner.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -369,25 +486,29 @@ public class LoginView extends JFrame {
         lblScanPreview.setForeground(DesignSystem.ON_SURFACE_VARIANT);
         previewBanner.add(lblScanPreview, BorderLayout.CENTER);
 
-        JLabel lblCategory = new JLabel("Kategori Pengunjung");
-        lblCategory.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
-        lblCategory.setForeground(DesignSystem.ON_SURFACE);
-        lblCategory.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        comboScanCategory = new JComboBox<>(User.VISITOR_CATEGORIES);
-        comboScanCategory.setSelectedItem("Umum");
-        comboScanCategory.putClientProperty(FlatClientProperties.STYLE, "arc: 10; padding: 6, 10, 6, 10");
-        comboScanCategory.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        comboScanCategory.setAlignmentX(Component.LEFT_ALIGNMENT);
-
         btnScanCheckIn = new JButton("Catat Kunjungan");
         btnScanCheckIn.setFont(DesignSystem.bodyFont(14f, Font.BOLD));
         DesignSystem.applyPrimaryButton(btnScanCheckIn);
         btnScanCheckIn.putClientProperty(FlatClientProperties.STYLE,
-                "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 10; font: bold");
+                "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; " +
+                "default.borderWidth: 0; default.background: #86000d; default.foreground: #ffffff; " +
+                "arc: 10; margin: 10, 18, 10, 18; font: bold");
         btnScanCheckIn.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnScanCheckIn.setPreferredSize(new Dimension(100, 46));
+        btnScanCheckIn.setMinimumSize(new Dimension(100, 46));
         btnScanCheckIn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         btnScanCheckIn.addActionListener(e -> handleQuickCheckIn());
+
+        btnToggleCamera = new JButton("Matikan Kamera QR");
+        btnToggleCamera.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
+        DesignSystem.applySecondaryButton(btnToggleCamera);
+        btnToggleCamera.putClientProperty(FlatClientProperties.STYLE,
+                "background: #f2f4f6; foreground: #191c1e; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 10; margin: 8, 16, 8, 16");
+        btnToggleCamera.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnToggleCamera.setPreferredSize(new Dimension(100, 38));
+        btnToggleCamera.setMinimumSize(new Dimension(100, 38));
+        btnToggleCamera.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btnToggleCamera.addActionListener(e -> toggleCameraFeed());
 
         // Feedback toast banner
         feedbackBanner = new JPanel(new BorderLayout());
@@ -403,29 +524,8 @@ public class LoginView extends JFrame {
         lblScanFeedback.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
         feedbackBanner.add(lblScanFeedback, BorderLayout.CENTER);
 
-        // Footer live count strip
-        JPanel footerStrip = new JPanel(new BorderLayout());
-        footerStrip.setOpaque(false);
-        footerStrip.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, DesignSystem.OUTLINE_VARIANT),
-                BorderFactory.createEmptyBorder(10, 0, 0, 0)
-        ));
-        footerStrip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        footerStrip.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel lblCounterTitle = new JLabel("Total kunjungan hari ini");
-        lblCounterTitle.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
-        lblCounterTitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-
-        lblTodayVisitsBadge = new JLabel("- pengunjung");
-        lblTodayVisitsBadge.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
-        lblTodayVisitsBadge.setForeground(DesignSystem.PRIMARY);
-
-        footerStrip.add(lblCounterTitle, BorderLayout.WEST);
-        footerStrip.add(lblTodayVisitsBadge, BorderLayout.EAST);
-
         scanAutocomplete = MemberAutocompleteHelper.attach(
-                txtScanMember, comboScanCategory, lblScanPreview,
+                txtScanMember, null, lblScanPreview,
                 visitService, userService, this::handleQuickCheckIn
         );
 
@@ -438,65 +538,258 @@ public class LoginView extends JFrame {
         card.add(txtScanMember);
         card.add(Box.createVerticalStrut(8));
         card.add(previewBanner);
-        card.add(Box.createVerticalStrut(12));
-        card.add(lblCategory);
-        card.add(Box.createVerticalStrut(6));
-        card.add(comboScanCategory);
         card.add(Box.createVerticalStrut(14));
         card.add(btnScanCheckIn);
+        card.add(Box.createVerticalStrut(8));
+        card.add(btnToggleCamera);
         card.add(Box.createVerticalStrut(10));
         card.add(feedbackBanner);
-        card.add(Box.createVerticalStrut(12));
-        card.add(footerStrip);
         return card;
+    }
+
+    private JPanel buildRegisterCard() {
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setOpaque(false);
+
+        JLabel lblHeading = new JLabel("Daftar Anggota Gratis");
+        lblHeading.setFont(DesignSystem.displayFont(20f, Font.BOLD));
+        lblHeading.setForeground(DesignSystem.ON_SURFACE);
+        lblHeading.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel lblSubtitle = new JLabel("Berlaku seumur hidup tanpa masa kedaluwarsa");
+        lblSubtitle.setFont(DesignSystem.bodyFont(12.5f, Font.PLAIN));
+        lblSubtitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+        lblSubtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel grid = new JPanel(new GridLayout(3, 2, 10, 8));
+        grid.setOpaque(false);
+        grid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 195));
+
+        txtRegFullName = createRegField("Nama lengkap");
+        txtRegUsername = createRegField("Nama pengguna (login)");
+        txtRegEmail = createRegField("email@contoh.com");
+        txtRegPhone = createRegField("08xxxxxxxxxx");
+        comboRegCategory = new JComboBox<>(User.VISITOR_CATEGORIES);
+        comboRegCategory.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusedBorderColor: #86000d; focusColor: #86000d33");
+        txtRegPassword = new JPasswordField();
+        txtRegPassword.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Buat kata sandi");
+        txtRegPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true; margin: 6, 10, 6, 10; arc: 8; focusedBorderColor: #86000d; focusColor: #86000d33");
+
+        grid.add(wrapLabeledField("Nama Lengkap*", txtRegFullName));
+        grid.add(wrapLabeledField("Nama Pengguna*", txtRegUsername));
+        grid.add(wrapLabeledField("Email*", txtRegEmail));
+        grid.add(wrapLabeledField("No. Telepon", txtRegPhone));
+        grid.add(wrapLabeledField("Kategori*", comboRegCategory));
+        grid.add(wrapLabeledField("Kata Sandi*", txtRegPassword));
+
+        txtRegAddress = createRegField("Alamat (opsional)");
+        JPanel addrBlock = wrapLabeledField("Alamat", txtRegAddress);
+        addrBlock.setAlignmentX(Component.LEFT_ALIGNMENT);
+        addrBlock.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+
+        lblRegFeedback = new JLabel(" ");
+        lblRegFeedback.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
+        lblRegFeedback.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        btnRegister = new JButton("Daftar Gratis & Buat ID Card");
+        btnRegister.setFont(DesignSystem.bodyFont(13.5f, Font.BOLD));
+        DesignSystem.applyPrimaryButton(btnRegister);
+        btnRegister.putClientProperty(FlatClientProperties.STYLE,
+                "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; " +
+                "default.borderWidth: 0; default.background: #86000d; default.foreground: #ffffff; " +
+                "arc: 10; margin: 10, 18, 10, 18; font: bold");
+        btnRegister.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnRegister.setPreferredSize(new Dimension(100, 44));
+        btnRegister.setMinimumSize(new Dimension(100, 44));
+        btnRegister.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        btnRegister.addActionListener(e -> handleSelfRegister());
+
+        card.add(lblHeading);
+        card.add(Box.createVerticalStrut(2));
+        card.add(lblSubtitle);
+        card.add(Box.createVerticalStrut(12));
+        card.add(grid);
+        card.add(Box.createVerticalStrut(8));
+        card.add(addrBlock);
+        card.add(Box.createVerticalStrut(6));
+        card.add(lblRegFeedback);
+        card.add(Box.createVerticalStrut(8));
+        card.add(btnRegister);
+        return card;
+    }
+
+    private JTextField createRegField(String placeholder) {
+        JTextField tf = new JTextField();
+        tf.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, placeholder);
+        tf.putClientProperty(FlatClientProperties.STYLE, "margin: 6, 10, 6, 10; arc: 8; focusedBorderColor: #86000d; focusColor: #86000d33");
+        return tf;
+    }
+
+    private JPanel wrapLabeledField(String label, JComponent field) {
+        JPanel p = new JPanel(new BorderLayout(0, 3));
+        p.setOpaque(false);
+        JLabel lbl = new JLabel(label);
+        lbl.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+        lbl.setForeground(DesignSystem.ON_SURFACE);
+        p.add(lbl, BorderLayout.NORTH);
+        p.add(field, BorderLayout.CENTER);
+        return p;
+    }
+
+    private void handleSelfRegister() {
+        String fullName = txtRegFullName.getText().trim();
+        String username = txtRegUsername.getText().trim();
+        String email = txtRegEmail.getText().trim();
+        String phone = txtRegPhone.getText().trim();
+        String category = (String) comboRegCategory.getSelectedItem();
+        String password = new String(txtRegPassword.getPassword());
+        String address = txtRegAddress.getText().trim();
+
+        if (fullName.isEmpty() || username.isEmpty() || email.isEmpty() || password.isEmpty()) {
+            lblRegFeedback.setForeground(DesignSystem.ERROR);
+            lblRegFeedback.setText("✕ Nama lengkap, username, email, dan kata sandi wajib diisi.");
+            return;
+        }
+
+        btnRegister.setEnabled(false);
+        User newUser = new User();
+        newUser.setFullName(fullName);
+        newUser.setUsername(username);
+        newUser.setEmail(email);
+        newUser.setPhone(phone);
+        newUser.setVisitorCategory(category != null ? category : "Umum");
+        newUser.setPasswordHash(password);
+        newUser.setAddress(address);
+        newUser.setRole("Member");
+        newUser.setStatus("Active");
+
+        SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
+            String errMsg = null;
+
+            @Override
+            protected Boolean doInBackground() {
+                try {
+                    return userService.addUser(newUser);
+                } catch (Exception ex) {
+                    errMsg = ex.getMessage();
+                    return false;
+                }
+            }
+
+            @Override
+            protected void done() {
+                btnRegister.setEnabled(true);
+                try {
+                    if (Boolean.TRUE.equals(get())) {
+                        lblRegFeedback.setForeground(DesignSystem.SUCCESS);
+                        lblRegFeedback.setText("✓ Terdaftar! Kode Anggota Anda: " + newUser.getMemberCode());
+                        txtRegFullName.setText("");
+                        txtRegUsername.setText("");
+                        txtRegEmail.setText("");
+                        txtRegPhone.setText("");
+                        txtRegPassword.setText("");
+                        txtRegAddress.setText("");
+                        QrCodeHelper.showMemberIdCardDialog(LoginView.this, newUser);
+                    } else {
+                        lblRegFeedback.setForeground(DesignSystem.ERROR);
+                        lblRegFeedback.setText("<html>✕ Gagal mendaftar: " + (errMsg != null ? errMsg : "Username/Email mungkin sudah terdaftar.") + "</html>");
+                    }
+                } catch (Exception ex) {
+                    lblRegFeedback.setForeground(DesignSystem.ERROR);
+                    lblRegFeedback.setText("✕ Terjadi kesalahan: " + ex.getMessage());
+                }
+            }
+        };
+        worker.execute();
     }
 
     private void switchMode(String mode) {
         modeCardLayout.show(modeCardPanel, mode);
-        isScanMode = CARD_SCAN.equals(mode);
+        activeMode = mode;
 
-        styleSwitcherButton(btnModeLogin, !isScanMode);
-        styleSwitcherButton(btnModeScan, isScanMode);
+        styleSwitcherButton(btnModeLogin, CARD_LOGIN.equals(mode));
+        styleSwitcherButton(btnModeScan, CARD_SCAN.equals(mode));
+        styleSwitcherButton(btnModeRegister, CARD_REGISTER.equals(mode));
 
         if (rightPanel != null) {
             rightPanel.repaint();
         }
 
-        if (isScanMode) {
+        if (CARD_SCAN.equals(mode)) {
             getRootPane().setDefaultButton(btnScanCheckIn);
-            refreshTodayVisitsCount();
+            startCameraFeed();
             SwingUtilities.invokeLater(() -> txtScanMember.requestFocusInWindow());
+        } else if (CARD_REGISTER.equals(mode)) {
+            stopCameraFeed();
+            getRootPane().setDefaultButton(btnRegister);
+            SwingUtilities.invokeLater(() -> txtRegFullName.requestFocusInWindow());
         } else {
+            stopCameraFeed();
             getRootPane().setDefaultButton(btnLogin);
             SwingUtilities.invokeLater(() -> txtUsername.requestFocusInWindow());
+        }
+    }
+
+    private void toggleCameraFeed() {
+        if (cameraScanner.isRunning() || cameraStarting) {
+            stopCameraFeed();
+        } else {
+            startCameraFeed();
+        }
+    }
+
+    private void startCameraFeed() {
+        if (cameraScanner.isRunning() || cameraStarting) {
+            return;
+        }
+        cameraStarting = true;
+        btnToggleCamera.setText("Matikan Kamera QR");
+        rightPanel.repaint();
+
+        cameraScanner.start(
+                frame -> {
+                    cameraStarting = false;
+                    cameraFrame = frame;
+                    rightPanel.repaint();
+                },
+                decodedText -> {
+                    if (!CARD_SCAN.equals(activeMode)) return;
+                    scanAutocomplete.setTextSilently(decodedText);
+                    lblScanPreview.setText("QR Terbaca: " + decodedText);
+                    handleQuickCheckIn();
+                },
+                errorMessage -> {
+                    cameraStarting = false;
+                    cameraFrame = null;
+                    btnToggleCamera.setText("Aktifkan Kamera QR");
+                    rightPanel.repaint();
+                    showScanFeedback(false, errorMessage);
+                }
+        );
+    }
+
+    private void stopCameraFeed() {
+        cameraStarting = false;
+        cameraScanner.stop();
+        cameraFrame = null;
+        if (btnToggleCamera != null) {
+            btnToggleCamera.setText("Aktifkan Kamera QR");
+        }
+        if (rightPanel != null) {
+            rightPanel.repaint();
         }
     }
 
     private void styleSwitcherButton(JButton btn, boolean active) {
         if (active) {
             btn.putClientProperty(FlatClientProperties.STYLE,
-                    "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 9; font: bold");
+                    "background: #86000d; foreground: #ffffff; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 9; margin: 6, 12, 6, 12; font: bold");
         } else {
             btn.putClientProperty(FlatClientProperties.STYLE,
-                    "background: #f2f4f6; foreground: #5b403d; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 9");
+                    "background: #eceef0; foreground: #5b403d; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 9; margin: 6, 12, 6, 12");
         }
-    }
-
-    private void refreshTodayVisitsCount() {
-        SwingWorker<Integer, Void> worker = new SwingWorker<>() {
-            @Override
-            protected Integer doInBackground() {
-                return visitService.getTodayVisitsCount();
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    lblTodayVisitsBadge.setText(get() + " pengunjung");
-                } catch (Exception ignored) {}
-            }
-        };
-        worker.execute();
     }
 
     private void showScanFeedback(boolean success, String message) {
@@ -513,7 +806,6 @@ public class LoginView extends JFrame {
 
     private void handleQuickCheckIn() {
         String input = txtScanMember.getText().trim();
-        String category = (String) comboScanCategory.getSelectedItem();
 
         if (input.isEmpty()) {
             showScanFeedback(false, "Masukkan atau scan Kode/ID Anggota terlebih dahulu.");
@@ -526,15 +818,9 @@ public class LoginView extends JFrame {
         btnScanCheckIn.setEnabled(false);
 
         SwingWorker<VisitService.CheckInResult, Void> worker = new SwingWorker<>() {
-            int todayCount = -1;
-
             @Override
             protected VisitService.CheckInResult doInBackground() {
-                VisitService.CheckInResult res = visitService.checkIn(input, category);
-                if (res.success) {
-                    todayCount = visitService.getTodayVisitsCount();
-                }
-                return res;
+                return visitService.checkIn(input, null);
             }
 
             @Override
@@ -545,9 +831,6 @@ public class LoginView extends JFrame {
                     if (res.success) {
                         showScanFeedback(true, res.message);
                         scanAutocomplete.clearInput("Siap menerima scan kartu anggota berikutnya.");
-                        if (todayCount >= 0) {
-                            lblTodayVisitsBadge.setText(todayCount + " pengunjung");
-                        }
                     } else {
                         showScanFeedback(false, res.message);
                         txtScanMember.selectAll();
@@ -582,6 +865,7 @@ public class LoginView extends JFrame {
                 } else {
                     new MemberDashboard(user).setVisible(true);
                 }
+                stopCameraFeed();
                 LoginView.this.dispose();
             } else {
                 showError("Nama pengguna atau kata sandi salah.");
