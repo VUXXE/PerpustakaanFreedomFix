@@ -3,10 +3,10 @@ package com.kelompok1.ui;
 import com.google.zxing.*;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
-import nu.pattern.OpenCV;
-import org.opencv.core.Core;
-import org.opencv.core.Mat;
-import org.opencv.videoio.VideoCapture;
+import org.bytedeco.javacpp.Loader;
+import org.bytedeco.opencv.global.opencv_core;
+import org.bytedeco.opencv.opencv_core.Mat;
+import org.bytedeco.opencv.opencv_videoio.VideoCapture;
 
 import javax.swing.*;
 import java.awt.image.BufferedImage;
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * Captures frames from the default webcam using OpenCV and decodes QR codes with ZXing.
+ * Captures frames from the default webcam using Bytedeco OpenCV and decodes QR codes with ZXing.
  * All UI callbacks are dispatched on the Swing Event Dispatch Thread.
  */
 public class CameraQrScanner {
@@ -35,7 +35,7 @@ public class CameraQrScanner {
 
     public static synchronized void ensureOpenCvLoaded() {
         if (!openCvLoaded) {
-            OpenCV.loadLocally();
+            Loader.load(org.bytedeco.opencv.opencv_java.class);
             openCvLoaded = true;
         }
     }
@@ -82,7 +82,7 @@ public class CameraQrScanner {
                     }
 
                     // Mirror horizontally for natural webcam preview, while decoding the raw frame
-                    Core.flip(rawFrame, displayFrame, 1);
+                    opencv_core.flip(rawFrame, displayFrame, 1);
                     BufferedImage previewImg = matToBufferedImage(displayFrame);
                     if (previewImg != null) {
                         SwingUtilities.invokeLater(() -> onFrame.accept(previewImg));
@@ -122,6 +122,9 @@ public class CameraQrScanner {
                 if (capture != null && capture.isOpened()) {
                     capture.release();
                 }
+                if (capture != null) {
+                    capture.close();
+                }
             }
         }, "camera-qr-scanner");
 
@@ -156,10 +159,11 @@ public class CameraQrScanner {
         if (mat == null || mat.empty()) {
             return null;
         }
-        int type = mat.channels() > 1 ? BufferedImage.TYPE_3BYTE_BGR : BufferedImage.TYPE_BYTE_GRAY;
-        int bufferSize = mat.channels() * mat.cols() * mat.rows();
+        int channels = mat.channels();
+        int type = channels > 1 ? BufferedImage.TYPE_3BYTE_BGR : BufferedImage.TYPE_BYTE_GRAY;
+        int bufferSize = channels * mat.cols() * mat.rows();
         byte[] bytes = new byte[bufferSize];
-        mat.get(0, 0, bytes);
+        mat.data().get(bytes);
         BufferedImage image = new BufferedImage(mat.cols(), mat.rows(), type);
         byte[] targetPixels = ((DataBufferByte) image.getRaster().getDataBuffer()).getData();
         System.arraycopy(bytes, 0, targetPixels, 0, bytes.length);

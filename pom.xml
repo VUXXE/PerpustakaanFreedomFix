@@ -67,7 +67,7 @@
             <version>1.5.4</version>
         </dependency>
 
-        <!-- QR Code Scanning (ZXing) & Camera Capture (OpenCV) -->
+        <!-- QR Code Scanning (ZXing) & Camera Capture (Bytedeco OpenCV, split per-OS < 100MB for offline local-repo) -->
         <dependency>
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
@@ -79,9 +79,21 @@
             <version>3.5.3</version>
         </dependency>
         <dependency>
-            <groupId>org.openpnp</groupId>
+            <groupId>org.bytedeco</groupId>
             <artifactId>opencv</artifactId>
-            <version>4.9.0-0</version>
+            <version>4.9.0-1.5.10</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>opencv</artifactId>
+            <version>4.9.0-1.5.10</version>
+            <classifier>linux-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>opencv</artifactId>
+            <version>4.9.0-1.5.10</version>
+            <classifier>windows-x86_64</classifier>
         </dependency>
 
         <!-- JUnit 5 for Unit Testing -->
