@@ -184,12 +184,17 @@ public class AdminDashboard extends JFrame {
             lblHeader.setFont(DesignSystem.displayFont(15f, Font.BOLD));
             lblHeader.setForeground(DesignSystem.PRIMARY);
             try {
-                java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File("LOGO.png"));
-                int targetWidth = 180;
-                int targetHeight = (img.getHeight() * targetWidth) / img.getWidth();
-                java.awt.Image scaled = img.getScaledInstance(targetWidth, targetHeight, java.awt.Image.SCALE_SMOOTH);
-                lblHeader.setIcon(new ImageIcon(scaled));
-                lblHeader.setText("");
+                java.net.URL logoUrl = getClass().getResource("/images/LOGO.png");
+                java.awt.image.BufferedImage img = logoUrl != null
+                        ? javax.imageio.ImageIO.read(logoUrl)
+                        : javax.imageio.ImageIO.read(new java.io.File("LOGO.png"));
+                if (img != null) {
+                    int targetWidth = 180;
+                    int targetHeight = (img.getHeight() * targetWidth) / img.getWidth();
+                    java.awt.Image scaled = img.getScaledInstance(targetWidth, targetHeight, java.awt.Image.SCALE_SMOOTH);
+                    lblHeader.setIcon(new ImageIcon(scaled));
+                    lblHeader.setText("");
+                }
             } catch (Exception e) {}
             lblHeader.setBorder(BorderFactory.createEmptyBorder(24, 16, 24, 16));
             lblHeader.setAlignmentX(Component.LEFT_ALIGNMENT);

@@ -1,6 +1,6 @@
--- Script to create a books table and import data from Books.csv using PostgreSQL
--- To run this script, open terminal and run:
--- psql "postgresql://postgres:021177Hersa021177@db.darwxjnptymxwcpjwstr.supabase.co:5432/postgres" -f db_setup.sql
+-- Script to create a books table and import data from Books.csv using MySQL/MariaDB
+-- Example usage:
+-- mysql --local-infile=1 -u root perpustakaan < db_setup.sql
 
 -- 1. Create a temporary table to hold all 29 columns from the CSV
 DROP TABLE IF EXISTS temp_books_csv;

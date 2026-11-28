@@ -5,6 +5,7 @@ public class Fine {
     private int transactionId;
     private double amount;
     private String status;
+    private String fineType;
     private String updatedAt;
 
     private String memberName;
@@ -24,6 +25,9 @@ public class Fine {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getFineType() { return fineType != null ? fineType : "Overdue"; }
+    public void setFineType(String fineType) { this.fineType = fineType; }
 
     public String getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }

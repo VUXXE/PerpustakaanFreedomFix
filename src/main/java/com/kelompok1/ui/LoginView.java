@@ -47,12 +47,17 @@ public class LoginView extends JFrame {
         lblTitle.setFont(DesignSystem.displayFont(26f, Font.BOLD));
         lblTitle.setForeground(DesignSystem.ON_SURFACE);
         try {
-            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File("LOGO.png"));
-            int targetWidth = 260;
-            int targetHeight = (img.getHeight() * targetWidth) / img.getWidth();
-            java.awt.Image scaled = img.getScaledInstance(targetWidth, targetHeight, java.awt.Image.SCALE_SMOOTH);
-            lblTitle.setIcon(new ImageIcon(scaled));
-            lblTitle.setText("");
+            java.net.URL logoUrl = getClass().getResource("/images/LOGO.png");
+            java.awt.image.BufferedImage img = logoUrl != null
+                    ? javax.imageio.ImageIO.read(logoUrl)
+                    : javax.imageio.ImageIO.read(new java.io.File("LOGO.png"));
+            if (img != null) {
+                int targetWidth = 260;
+                int targetHeight = (img.getHeight() * targetWidth) / img.getWidth();
+                java.awt.Image scaled = img.getScaledInstance(targetWidth, targetHeight, java.awt.Image.SCALE_SMOOTH);
+                lblTitle.setIcon(new ImageIcon(scaled));
+                lblTitle.setText("");
+            }
         } catch (Exception e) {}
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 

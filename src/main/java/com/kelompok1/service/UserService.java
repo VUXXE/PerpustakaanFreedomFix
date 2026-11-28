@@ -13,6 +13,9 @@ public class UserService {
     }
 
     public static boolean verifyPassword(String plainPassword, String hashedPassword) {
+        if (plainPassword == null || hashedPassword == null || hashedPassword.isEmpty()) {
+            return false;
+        }
         BCrypt.Result result = BCrypt.verifyer().verify(plainPassword.toCharArray(), hashedPassword);
         return result.verified;
     }
@@ -55,7 +58,7 @@ public class UserService {
                         String memberCode = String.format("MEM-%04d", userId);
                         user.setUserId(userId);
                         user.setMemberCode(memberCode);
-                        
+
                         try (PreparedStatement updateStmt = conn.prepareStatement("UPDATE users SET member_code = ? WHERE user_id = ?")) {
                             updateStmt.setString(1, memberCode);
                             updateStmt.setInt(2, userId);
@@ -88,6 +91,29 @@ public class UserService {
         return users;
     }
 
+    public int getUsersCount(String query) {
+        boolean hasQuery = query != null && !query.trim().isEmpty();
+        String sql = hasQuery
+                ? "SELECT COUNT(*) FROM users WHERE username LIKE ? OR full_name LIKE ? OR email LIKE ? OR member_code LIKE ?"
+                : "SELECT COUNT(*) FROM users";
+        try (Connection conn = DatabaseHelper.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            if (hasQuery) {
+                String q = "%" + query.trim() + "%";
+                pstmt.setString(1, q);
+                pstmt.setString(2, q);
+                pstmt.setString(3, q);
+                pstmt.setString(4, q);
+            }
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return 0;
+    }
+
     public User getUserById(int userId) {
         String sql = "SELECT * FROM users WHERE user_id = ?";
         try (Connection conn = DatabaseHelper.getConnection();
@@ -103,7 +129,7 @@ public class UserService {
         }
         return null;
     }
-    
+
     public User getUserByMemberCode(String memberCode) {
         String sql = "SELECT * FROM users WHERE member_code = ?";
         try (Connection conn = DatabaseHelper.getConnection();
@@ -142,6 +168,18 @@ public class UserService {
             pstmt.setString(idx++, user.getStatus());
             pstmt.setString(idx++, user.getAddress());
             pstmt.setInt(idx++, user.getUserId());
+            return pstmt.executeUpdate() > 0;
+        }
+    }
+
+    public boolean updateMemberProfile(int userId, String email, String phone, String address) throws SQLException {
+        String sql = "UPDATE users SET email = ?, phone = ?, address = ? WHERE user_id = ?";
+        try (Connection conn = DatabaseHelper.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, email);
+            pstmt.setString(2, phone);
+            pstmt.setString(3, address);
+            pstmt.setInt(4, userId);
             return pstmt.executeUpdate() > 0;
         }
     }
@@ -218,9 +256,7 @@ public class UserService {
         user.setUserId(rs.getInt("user_id"));
         try {
             user.setMemberCode(rs.getString("member_code"));
-        } catch (SQLException e) {
-            // ignore
-        }
+        } catch (SQLException ignored) {}
         user.setUsername(rs.getString("username"));
         user.setPasswordHash(rs.getString("password_hash"));
         user.setFullName(rs.getString("full_name"));
@@ -230,9 +266,7 @@ public class UserService {
         user.setStatus(rs.getString("status"));
         try {
             user.setAddress(rs.getString("address"));
-        } catch (SQLException e) {
-            // ignore
-        }
+        } catch (SQLException ignored) {}
         user.setCreatedAt(rs.getString("created_at"));
         return user;
     }
