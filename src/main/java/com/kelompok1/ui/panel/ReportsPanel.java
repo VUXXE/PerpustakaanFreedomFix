@@ -39,6 +39,7 @@ public class ReportsPanel extends JPanel {
     private final TransactionService transactionService;
     private final VisitService visitService;
     private JPanel analyticsContentPanel;
+    private JTabbedPane tabbedPane;
 
     private static final String[] MONTH_NAMES = {
         "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -73,7 +74,7 @@ public class ReportsPanel extends JPanel {
         add(headerPanel, BorderLayout.NORTH);
 
         // ─── 2. TABBED PANE (CENTER) ─────────────────────────────────────────
-        JTabbedPane tabbedPane = new JTabbedPane();
+        tabbedPane = new JTabbedPane();
         tabbedPane.putClientProperty(FlatClientProperties.STYLE, "tabHeight: 40; showTabSeparators: true");
 
         tabbedPane.addTab("Laporan Resmi (PDF)", createPdfReportsPanel());
@@ -89,6 +90,12 @@ public class ReportsPanel extends JPanel {
         add(tabbedPane, BorderLayout.CENTER);
     }
 
+    public void refreshIfAnalyticsActive() {
+        if (tabbedPane != null && tabbedPane.getSelectedIndex() == 1) {
+            loadAnalyticsData();
+        }
+    }
+
     private JScrollPane createPdfReportsPanel() {
         JPanel mainGrid = new JPanel(new GridLayout(0, 2, 20, 20));
         mainGrid.setOpaque(false);
@@ -100,6 +107,7 @@ public class ReportsPanel extends JPanel {
         mainGrid.add(createTransactionsCard());
         mainGrid.add(createFinesCard());
         mainGrid.add(createVisitorsCard());
+        mainGrid.add(createRoomBookingsCard());
 
         JScrollPane scrollPane = new JScrollPane(mainGrid);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
@@ -600,6 +608,74 @@ public class ReportsPanel extends JPanel {
         });
 
         return card;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  DISCUSSION ROOM BOOKINGS REPORT CARD
+    // ─────────────────────────────────────────────────────────────────────────
+    private JPanel createRoomBookingsCard() {
+        JPanel card = UIUtils.createCardPanel(new BorderLayout());
+        card.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+
+        JPanel cardHeader = new JPanel(new BorderLayout());
+        cardHeader.setOpaque(false);
+        JLabel lblTitle = new JLabel("Laporan Penggunaan Ruang Diskusi");
+        lblTitle.setFont(DesignSystem.displayFont(15f, Font.BOLD));
+        lblTitle.setForeground(DesignSystem.PRIMARY);
+        JLabel lblDesc = new JLabel("Rekap reservasi dan sesi pemakaian ruang diskusi.");
+        lblDesc.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
+        lblDesc.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+        cardHeader.add(lblTitle, BorderLayout.NORTH);
+        cardHeader.add(lblDesc, BorderLayout.SOUTH);
+        card.add(cardHeader, BorderLayout.NORTH);
+
+        JPanel filterPanel = new JPanel(new GridBagLayout());
+        filterPanel.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(8, 0, 8, 0);
+        gbc.weightx = 1.0;
+
+        JComboBox<String> comboStatus = new JComboBox<>(new String[]{
+                "Semua Status", "Dipesan (Booked)", "Digunakan (In Use)", "Selesai (Completed)", "Dibatalkan (Cancelled)"
+        });
+        comboStatus.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
+        UIUtils.addFormRow(filterPanel, gbc, "Status Reservasi:", comboStatus, 0);
+        card.add(filterPanel, BorderLayout.CENTER);
+
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actionPanel.setOpaque(false);
+        JButton btnPdf = new JButton("Unduh PDF");
+        DesignSystem.applySecondaryButton(btnPdf);
+        JButton btnPrint = new JButton("Cetak Laporan");
+        DesignSystem.applyPrimaryButton(btnPrint);
+        actionPanel.add(btnPdf);
+        actionPanel.add(btnPrint);
+        card.add(actionPanel, BorderLayout.SOUTH);
+
+        btnPrint.addActionListener(e -> {
+            Map<String, Object> params = new HashMap<>();
+            params.put("status_filter", getRoomStatusFilterValue(comboStatus.getSelectedIndex()));
+            triggerReportViewer("/reports/room_bookings_report.jrxml", params);
+        });
+
+        btnPdf.addActionListener(e -> {
+            Map<String, Object> params = new HashMap<>();
+            params.put("status_filter", getRoomStatusFilterValue(comboStatus.getSelectedIndex()));
+            triggerPdfDownload("/reports/room_bookings_report.jrxml", "laporan_ruang_diskusi.pdf", params);
+        });
+
+        return card;
+    }
+
+    private String getRoomStatusFilterValue(int idx) {
+        return switch (idx) {
+            case 1 -> "Booked";
+            case 2 -> "In Use";
+            case 3 -> "Completed";
+            case 4 -> "Cancelled";
+            default -> "All";
+        };
     }
 
     // ─────────────────────────────────────────────────────────────────────────

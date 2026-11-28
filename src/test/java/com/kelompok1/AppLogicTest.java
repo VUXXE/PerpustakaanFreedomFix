@@ -99,12 +99,24 @@ class AppLogicTest {
     }
 
     @Test
-    void visitorsReportTemplateCompilesCleanly() throws Exception {
-        try (InputStream is = getClass().getResourceAsStream("/reports/visitors_report.jrxml")) {
-            assertNotNull(is, "visitors_report.jrxml should be on classpath");
-            JasperDesign design = JRXmlLoader.load(is);
-            JasperReport report = JasperCompileManager.compileReport(design);
-            assertNotNull(report);
+    void allReportTemplatesCompileCleanly() throws Exception {
+        String[] reportTemplates = {
+                "/reports/books_report.jrxml",
+                "/reports/members_report.jrxml",
+                "/reports/transactions_report.jrxml",
+                "/reports/fines_report.jrxml",
+                "/reports/visitors_report.jrxml",
+                "/reports/room_bookings_report.jrxml",
+                "/reports/transaction_receipt.jrxml",
+                "/reports/fine_receipt.jrxml"
+        };
+        for (String path : reportTemplates) {
+            try (InputStream is = getClass().getResourceAsStream(path)) {
+                assertNotNull(is, path + " should be on classpath");
+                JasperDesign design = JRXmlLoader.load(is);
+                JasperReport report = JasperCompileManager.compileReport(design);
+                assertNotNull(report, path + " should compile");
+            }
         }
     }
 

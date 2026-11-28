@@ -368,6 +368,10 @@ public class BooksPanel extends JPanel {
         loadBooksData(null);
     }
 
+    public void refreshData() {
+        loadBooksData(currentSearchQuery);
+    }
+
     public void setSearchQuery(String query) {
         this.currentSearchQuery = query;
         currentPage = 1;

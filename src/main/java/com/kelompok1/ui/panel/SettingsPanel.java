@@ -155,6 +155,10 @@ public class SettingsPanel extends JPanel {
         panel.add(comp, gbc);
     }
 
+    public void refreshData() {
+        loadSettings();
+    }
+
     private void loadSettings() {
         btnSave.setEnabled(false);
         SwingWorker<Void, Void> worker = new SwingWorker<>() {

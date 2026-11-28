@@ -1,9 +1,9 @@
 INSERT IGNORE INTO users (username, password_hash, full_name, email, phone, role, status, address, member_code) VALUES
-('budi_s', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Budi Santoso', 'budi@example.com', '081234567890', 'Member', 'Active', 'Jl. Merdeka No. 10, Jakarta', 'MEMBER-1001'),
-('siti_a', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Siti Aminah', 'siti@example.com', '081298765432', 'Member', 'Active', 'Jl. Melati No. 5, Bandung', 'MEMBER-1002'),
-('andi_r', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Andi Rahman', 'andi@example.com', '085612345678', 'Member', 'Active', 'Jl. Pahlawan No. 2, Surabaya', 'MEMBER-1003'),
-('rara_k', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Rara Kirana', 'rara@example.com', '087812345678', 'Member', 'Active', 'Jl. Kenangan No. 99, Yogyakarta', 'MEMBER-1004'),
-('joko_w', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Joko Widodo', 'joko@example.com', '081198765432', 'Member', 'Active', 'Jl. Raya Bogor No. 12, Bogor', 'MEMBER-1005');
+('budi_s', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Budi Santoso', 'budi@example.com', '081234567890', 'Member', 'Active', 'Jl. Merdeka No. 10, Jakarta', 'MEM-1001'),
+('siti_a', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Siti Aminah', 'siti@example.com', '081298765432', 'Member', 'Active', 'Jl. Melati No. 5, Bandung', 'MEM-1002'),
+('andi_r', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Andi Rahman', 'andi@example.com', '085612345678', 'Member', 'Active', 'Jl. Pahlawan No. 2, Surabaya', 'MEM-1003'),
+('rara_k', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Rara Kirana', 'rara@example.com', '087812345678', 'Member', 'Active', 'Jl. Kenangan No. 99, Yogyakarta', 'MEM-1004'),
+('joko_w', '$2a$10$r9T9VdG/3pT.wG3Yc3H2A.pP/K5sN7qA0yK7J4mR2xJ9dJ3lFzN1W', 'Joko Widodo', 'joko@example.com', '081198765432', 'Member', 'Active', 'Jl. Raya Bogor No. 12, Bogor', 'MEM-1005');
 
 INSERT IGNORE INTO books (title, author, call_number, publisher, language, isbn, classification, edition, total_copies, available_copies) VALUES
 ('Laskar Pelangi', 'Andrea Hirata', 'IND-FIC-001', 'Bentang Pustaka', 'Indonesia', '978-979-3062-79-2', '899.221', 'Pertama', 5, 5),

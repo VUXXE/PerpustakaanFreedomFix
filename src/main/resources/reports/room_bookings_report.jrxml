@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="RoomBookingsReport"
+              language="java"
+              pageWidth="595" pageHeight="842"
+              columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+    <property name="net.sf.jasperreports.compiler.xml.validation" value="false"/>
+    <parameter name="logoPath" class="java.lang.String"/>
+    <parameter name="status_filter" class="java.lang.String">
+        <defaultValueExpression><![CDATA["All"]]></defaultValueExpression>
+    </parameter>
+
+    <queryString>
+        <![CDATA[
+        SELECT rb.booking_id,
+               COALESCE(NULLIF(rb.member_code, ''), u.member_code, '-') AS member_code,
+               COALESCE(u.full_name, '-') AS full_name,
+               DATE_FORMAT(rb.booking_date, '%Y-%m-%d') AS booking_date,
+               TIME_FORMAT(rb.start_time, '%H:%i') AS start_time,
+               TIME_FORMAT(rb.end_time, '%H:%i') AS end_time,
+               rb.participant_count,
+               COALESCE(NULLIF(rb.purpose, ''), '-') AS purpose,
+               rb.status
+        FROM room_bookings rb
+        JOIN users u ON rb.user_id = u.user_id
+        WHERE $P{status_filter} = 'All' OR rb.status = $P{status_filter}
+        ORDER BY rb.booking_date DESC, rb.start_time DESC, rb.booking_id DESC
+        ]]>
+    </queryString>
+
+    <field name="booking_id" class="java.lang.Integer"/>
+    <field name="member_code" class="java.lang.String"/>
+    <field name="full_name" class="java.lang.String"/>
+    <field name="booking_date" class="java.lang.String"/>
+    <field name="start_time" class="java.lang.String"/>
+    <field name="end_time" class="java.lang.String"/>
+    <field name="participant_count" class="java.lang.Integer"/>
+    <field name="purpose" class="java.lang.String"/>
+    <field name="status" class="java.lang.String"/>
+
+    <background>
+        <band height="0" splitType="Stretch"/>
+    </background>
+
+    <title>
+        <band height="90" splitType="Stretch">
+            <rectangle>
+                <reportElement mode="Opaque" x="0" y="0" width="555" height="70" backcolor="#86000D"/>
+                <graphicElement><pen lineWidth="0.0"/></graphicElement>
+            </rectangle>
+            <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle">
+                <reportElement x="15" y="10" width="50" height="50"/>
+                <imageExpression><![CDATA[$P{logoPath}]]></imageExpression>
+            </image>
+            <staticText>
+                <reportElement x="75" y="10" width="330" height="28" forecolor="#FFFFFF"/>
+                <textElement verticalAlignment="Middle"><font size="18" isBold="true"/></textElement>
+                <text><![CDATA[LAPORAN PENGGUNAAN RUANG DISKUSI]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="75" y="40" width="290" height="20" forecolor="#ECEEF0"/>
+                <textElement verticalAlignment="Top"><font size="10" isItalic="true"/></textElement>
+                <text><![CDATA[Ruang Diskusi (Kapasitas 8 Orang) - Perpustakaan Freedom]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="365" y="40" width="175" height="20" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Right" verticalAlignment="Top"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Status: " + ($P{status_filter}.equals("All") ? "Semua" : ($P{status_filter}.equals("Booked") ? "Dipesan" : ($P{status_filter}.equals("In Use") ? "Digunakan" : ($P{status_filter}.equals("Completed") ? "Selesai" : "Dibatalkan"))))]]></textFieldExpression>
+            </textField>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="30" splitType="Stretch">
+            <line>
+                <reportElement positionType="FixRelativeToBottom" x="0" y="25" width="555" height="1" forecolor="#86000D"/>
+                <graphicElement><pen lineWidth="1.5"/></graphicElement>
+            </line>
+            <staticText>
+                <reportElement x="0" y="0" width="35" height="20"/>
+                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[ID]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="35" y="0" width="75" height="20"/>
+                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[Kode Anggota]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="110" y="0" width="110" height="20"/>
+                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[Pemesan]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="220" y="0" width="68" height="20"/>
+                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[Tanggal]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="288" y="0" width="75" height="20"/>
+                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[Sesi]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="363" y="0" width="42" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[Peserta]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="405" y="0" width="90" height="20"/>
+                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[Keperluan]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="495" y="0" width="60" height="20"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <text><![CDATA[Status]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="28" splitType="Stretch">
+            <textField>
+                <reportElement x="0" y="2" width="35" height="20"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA["#" + $F{booking_id}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="35" y="2" width="75" height="20"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{member_code}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement x="110" y="2" width="110" height="20"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{full_name}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="220" y="2" width="68" height="20"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{booking_date}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="288" y="2" width="75" height="20"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{start_time} + "-" + $F{end_time}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="363" y="2" width="42" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{participant_count} + " org"]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement x="405" y="2" width="90" height="20"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{purpose}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="495" y="2" width="60" height="20"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{status}.equals("Booked") ? "Dipesan" : ($F{status}.equals("In Use") ? "Digunakan" : ($F{status}.equals("Completed") ? "Selesai" : "Dibatalkan"))]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement positionType="FixRelativeToBottom" x="0" y="24" width="555" height="1" forecolor="#ECEEF0"/>
+            </line>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="30" splitType="Stretch">
+            <staticText>
+                <reportElement x="0" y="5" width="170" height="20" forecolor="#5C5F61"/>
+                <textElement><font size="8"/></textElement>
+                <text><![CDATA[Perpustakaan Freedom - Laporan Sistem]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="170" y="5" width="107" height="20" forecolor="#5C5F61"/>
+                <textElement textAlignment="Right"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA["Halaman " + $V{PAGE_NUMBER} + " dari"]]></textFieldExpression>
+            </textField>
+            <textField evaluationTime="Report">
+                <reportElement x="277" y="5" width="107" height="20" forecolor="#5C5F61"/>
+                <textElement textAlignment="Left"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[" " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="385" y="5" width="170" height="20" forecolor="#000000"/>
+                <textElement textAlignment="Right"><font size="10" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Dicetak pada: " + new java.text.SimpleDateFormat("dd MMMM yyyy HH:mm", new java.util.Locale("id", "ID")).format(new java.util.Date())]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="100" splitType="Stretch">
+            <textField>
+                <reportElement x="355" y="10" width="200" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Jakarta, " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", new java.util.Locale("id", "ID")).format(new java.util.Date()).toLowerCase()]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement x="355" y="70" width="200" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="10" isBold="true"/>
+                </textElement>
+                <text><![CDATA[(Admin)]]></text>
+            </staticText>
+        </band>
+    </summary>
+</jasperReport>

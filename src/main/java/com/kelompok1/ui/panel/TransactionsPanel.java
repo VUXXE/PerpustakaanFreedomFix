@@ -834,6 +834,10 @@ public class TransactionsPanel extends JPanel {
         return card;
     }
 
+    public void refreshData() {
+        loadTransactionsData(currentSearchQuery);
+    }
+
     public void setSearchQuery(String query) {
         this.currentSearchQuery = query;
         currentPage = 1;

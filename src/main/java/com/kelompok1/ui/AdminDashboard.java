@@ -45,6 +45,7 @@ public class AdminDashboard extends JFrame {
         // ═══════════════════════════════════════
         //  SIDEBAR (WEST)
         // ═══════════════════════════════════════
+        DashboardPanel dashboardPanel = new DashboardPanel();
         MembersPanel membersPanel = new MembersPanel();
         BooksPanel booksPanel = new BooksPanel();
         TransactionsPanel transactionsPanel = new TransactionsPanel();
@@ -52,14 +53,23 @@ public class AdminDashboard extends JFrame {
         DiscussionRoomPanel discussionRoomPanel = new DiscussionRoomPanel();
         FinesPanel finesPanel = new FinesPanel();
         ReportsPanel reportsPanel = new ReportsPanel();
+        SettingsPanel settingsPanel = new SettingsPanel();
 
         SidebarPanel sidebar = new SidebarPanel(loggedInUser, new SidebarListener() {
             @Override
             public void onTabSelected(String tabName) {
                 cardLayout.show(mainContent, tabName);
                 activeCard = tabName;
-                if ("DiscussionRoom".equals(tabName)) {
-                    discussionRoomPanel.refreshAll();
+                switch (tabName) {
+                    case "Dashboard"      -> dashboardPanel.loadData();
+                    case "Members"        -> membersPanel.refreshData();
+                    case "Books"          -> booksPanel.refreshData();
+                    case "Transactions"   -> transactionsPanel.refreshData();
+                    case "Visits"         -> visitsPanel.loadVisitsData();
+                    case "DiscussionRoom" -> discussionRoomPanel.refreshAll();
+                    case "Fines"          -> finesPanel.refreshData();
+                    case "Reports"        -> reportsPanel.refreshIfAnalyticsActive();
+                    case "Settings"       -> settingsPanel.refreshData();
                 }
             }
 
@@ -136,7 +146,7 @@ public class AdminDashboard extends JFrame {
         mainContent = new JPanel(cardLayout);
         mainContent.setBackground(DesignSystem.SURFACE);
 
-        mainContent.add(new DashboardPanel(), "Dashboard");
+        mainContent.add(dashboardPanel, "Dashboard");
         mainContent.add(membersPanel, "Members");
         mainContent.add(booksPanel, "Books");
         mainContent.add(transactionsPanel, "Transactions");
@@ -144,7 +154,7 @@ public class AdminDashboard extends JFrame {
         mainContent.add(discussionRoomPanel, "DiscussionRoom");
         mainContent.add(finesPanel, "Fines");
         mainContent.add(reportsPanel, "Reports");
-        mainContent.add(new SettingsPanel(), "Settings");
+        mainContent.add(settingsPanel, "Settings");
 
         txtSearch.addActionListener(e -> {
             String q = txtSearch.getText().trim();
