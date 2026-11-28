@@ -15,6 +15,31 @@ import java.util.Map;
 
 public class ReportGenerator {
 
+    private static String cachedLogoPath;
+
+    private static synchronized String resolveLogoPath() {
+        if (cachedLogoPath != null && new java.io.File(cachedLogoPath).exists()) {
+            return cachedLogoPath;
+        }
+        try {
+            java.net.URL url = ReportGenerator.class.getResource("/images/LOGO2.png");
+            if (url != null) {
+                if ("file".equalsIgnoreCase(url.getProtocol())) {
+                    cachedLogoPath = new java.io.File(url.toURI()).getAbsolutePath();
+                    return cachedLogoPath;
+                }
+                try (InputStream logoIs = url.openStream()) {
+                    java.nio.file.Path tmp = java.nio.file.Files.createTempFile("perpustakaan-logo-", ".png");
+                    tmp.toFile().deleteOnExit();
+                    java.nio.file.Files.copy(logoIs, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    cachedLogoPath = tmp.toAbsolutePath().toString();
+                    return cachedLogoPath;
+                }
+            }
+        } catch (Exception ignored) {}
+        return new java.io.File("LOGO2.png").getAbsolutePath();
+    }
+
     /**
      * Helper to generate a report from a JRXML file and export to PDF.
      * Returns true if successful, false otherwise.
@@ -26,7 +51,7 @@ public class ReportGenerator {
             if (parameters == null) {
                 parameters = new java.util.HashMap<>();
             }
-            parameters.put("logoPath", new java.io.File("LOGO2.png").getAbsolutePath());
+            parameters.put("logoPath", resolveLogoPath());
 
             // 1. Load the design
             InputStream is = ReportGenerator.class.getResourceAsStream(jrxmlPath);
@@ -63,7 +88,7 @@ public class ReportGenerator {
             if (parameters == null) {
                 parameters = new java.util.HashMap<>();
             }
-            parameters.put("logoPath", new java.io.File("LOGO2.png").getAbsolutePath());
+            parameters.put("logoPath", resolveLogoPath());
 
             // 1. Load the design
             InputStream is = ReportGenerator.class.getResourceAsStream(jrxmlPath);

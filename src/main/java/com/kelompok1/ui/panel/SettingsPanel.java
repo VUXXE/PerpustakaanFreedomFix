@@ -13,6 +13,7 @@ public class SettingsPanel extends JPanel {
     private JSpinner spinDuration;
     private JSpinner spinMaxLimit;
     private JSpinner spinFineRate;
+    private JCheckBox chkBlockUnpaidFines;
     private JButton btnSave;
 
     public SettingsPanel() {
@@ -104,6 +105,14 @@ public class SettingsPanel extends JPanel {
         
         addFormRow(card, gbc, "Tarif Denda Harian*", finePanel, row++);
 
+        chkBlockUnpaidFines = new JCheckBox("Blokir peminjaman jika anggota memiliki denda belum lunas");
+        chkBlockUnpaidFines.setOpaque(false);
+        chkBlockUnpaidFines.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
+        gbc.gridy = row++; gbc.gridx = 0; gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        card.add(chkBlockUnpaidFines, gbc);
+        gbc.gridwidth = 1;
+
         // Save Button Row
         btnSave = new JButton("Simpan Pengaturan");
         DesignSystem.applyPrimaryButton(btnSave);
@@ -152,12 +161,14 @@ public class SettingsPanel extends JPanel {
             int duration;
             int maxLimit;
             int fineRate;
+            boolean blockUnpaidFines;
 
             @Override
             protected Void doInBackground() {
                 duration = Integer.parseInt(settingsService.getSetting("borrow_duration", "7"));
                 maxLimit = Integer.parseInt(settingsService.getSetting("max_borrow_limit", "3"));
                 fineRate = (int) Double.parseDouble(settingsService.getSetting("fine_rate", "5000"));
+                blockUnpaidFines = Boolean.parseBoolean(settingsService.getSetting("block_borrow_with_unpaid_fines", "true"));
                 return null;
             }
 
@@ -166,6 +177,7 @@ public class SettingsPanel extends JPanel {
                 spinDuration.setValue(duration);
                 spinMaxLimit.setValue(maxLimit);
                 spinFineRate.setValue(fineRate);
+                chkBlockUnpaidFines.setSelected(blockUnpaidFines);
                 btnSave.setEnabled(true);
             }
         };
@@ -177,6 +189,7 @@ public class SettingsPanel extends JPanel {
         int duration = (Integer) spinDuration.getValue();
         int maxLimit = (Integer) spinMaxLimit.getValue();
         int fineRate = (Integer) spinFineRate.getValue();
+        boolean blockUnpaidFines = chkBlockUnpaidFines.isSelected();
 
         SwingWorker<Boolean, Void> worker = new SwingWorker<>() {
             @Override
@@ -184,6 +197,7 @@ public class SettingsPanel extends JPanel {
                 boolean success = settingsService.setSetting("borrow_duration", String.valueOf(duration));
                 success &= settingsService.setSetting("max_borrow_limit", String.valueOf(maxLimit));
                 success &= settingsService.setSetting("fine_rate", String.valueOf(fineRate));
+                success &= settingsService.setSetting("block_borrow_with_unpaid_fines", String.valueOf(blockUnpaidFines));
                 return success;
             }
 

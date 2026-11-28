@@ -44,6 +44,7 @@ public class TransactionsPanel extends JPanel {
     private JLabel lblBookTitle;
     private JSpinner spinDuration;
     private JButton btnReturnBook;
+    private JButton btnRenewBook;
     private JButton btnMarkLost;
     private JButton btnIssueBook;
     private JButton btnPrintReceipt;
@@ -487,6 +488,11 @@ public class TransactionsPanel extends JPanel {
         btnReturnBook.setEnabled(false);
         buttonPanel.add(btnReturnBook);
 
+        btnRenewBook = new JButton("Perpanjang");
+        DesignSystem.applySecondaryButton(btnRenewBook);
+        btnRenewBook.setEnabled(false);
+        buttonPanel.add(btnRenewBook);
+
         btnMarkLost = new JButton("Buku Hilang");
         DesignSystem.applySecondaryButton(btnMarkLost);
         btnMarkLost.setForeground(DesignSystem.ERROR); // Red text to indicate danger
@@ -592,8 +598,10 @@ public class TransactionsPanel extends JPanel {
             boolean hasSelection = selectedRow != -1;
             if (hasSelection) {
                 String status = (String) transactionsTableModel.getValueAt(selectedRow, 8);
-                btnReturnBook.setEnabled("Dipinjam".equals(status));
-                btnMarkLost.setEnabled("Dipinjam".equals(status));
+                boolean isActiveLoan = "Dipinjam".equals(status);
+                btnReturnBook.setEnabled(isActiveLoan);
+                btnRenewBook.setEnabled(isActiveLoan);
+                btnMarkLost.setEnabled(isActiveLoan);
                 selectedTransactionId = (Integer) transactionsTableModel.getValueAt(selectedRow, 0);
                 btnPrintReceipt.setEnabled(true);
 
@@ -602,6 +610,7 @@ public class TransactionsPanel extends JPanel {
                 txtBookId.setText(String.valueOf(transactionsTableModel.getValueAt(selectedRow, 2)));
             } else {
                 btnReturnBook.setEnabled(false);
+                btnRenewBook.setEnabled(false);
                 btnMarkLost.setEnabled(false);
                 btnPrintReceipt.setEnabled(false);
                 selectedTransactionId = -1;
@@ -634,7 +643,6 @@ public class TransactionsPanel extends JPanel {
 
             int txId = (Integer) transactionsTableModel.getValueAt(selectedRow, 0);
             int bookId = (Integer) transactionsTableModel.getValueAt(selectedRow, 2);
-            String dueDateStr = (String) transactionsTableModel.getValueAt(selectedRow, 6);
 
             int confirm = JOptionPane.showConfirmDialog(
                 this,
@@ -646,45 +654,62 @@ public class TransactionsPanel extends JPanel {
 
             if (confirm == JOptionPane.YES_OPTION) {
                 btnReturnBook.setEnabled(false);
+                btnRenewBook.setEnabled(false);
+                btnMarkLost.setEnabled(false);
                 try {
-                    double fineAmount = 0.0;
-                    boolean isOverdue = false;
-                    java.time.LocalDate today = java.time.LocalDate.now();
-                    java.time.LocalDate dueDate = java.time.LocalDate.parse(dueDateStr);
-                    if (today.isAfter(dueDate)) {
-                        long days = java.time.temporal.ChronoUnit.DAYS.between(dueDate, today);
-                        double fineRate = 5000.0;
-                        try {
-                            fineRate = Double.parseDouble(settingsService.getSetting("fine_rate", "5000"));
-                        } catch (Exception ex) {
-                            // ignore fallback
-                        }
-                        fineAmount = days * fineRate;
-                        isOverdue = true;
-                    }
-
-                    if (isOverdue) {
-                        fineService.assessFines();
-                    }
-
-                    boolean success = transactionService.returnBook(txId, bookId);
-                    if (success) {
-                        if (fineAmount > 0) {
-                            JOptionPane.showMessageDialog(TransactionsPanel.this, "Buku berhasil dikembalikan.\nDenda keterlambatan sebesar Rp " + String.format("%,.2f", fineAmount) + " telah dikenakan.", "Pengembalian Diproses", JOptionPane.WARNING_MESSAGE);
+                    TransactionService.ReturnResult res = transactionService.returnBookChecked(txId, bookId);
+                    if (res.success) {
+                        if (res.fineAmount > 0) {
+                            JOptionPane.showMessageDialog(TransactionsPanel.this, "Buku berhasil dikembalikan.\nDenda keterlambatan sebesar Rp " + String.format("%,.2f", res.fineAmount) + " telah dikenakan.", "Pengembalian Diproses", JOptionPane.WARNING_MESSAGE);
                         } else {
                             JOptionPane.showMessageDialog(TransactionsPanel.this, "Buku berhasil dikembalikan. Tidak ada denda.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                         }
                         loadTransactionsData(currentSearchQuery);
                         clearForm();
                     } else {
-                        JOptionPane.showMessageDialog(TransactionsPanel.this, "Gagal memproses pengembalian buku.", "Kesalahan", JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(TransactionsPanel.this, res.message, "Kesalahan", JOptionPane.ERROR_MESSAGE);
                     }
                 } catch (Exception ex) {
                     ex.printStackTrace();
                     JOptionPane.showMessageDialog(TransactionsPanel.this, "Kesalahan saat mengembalikan buku: " + ex.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
                 } finally {
-                    btnReturnBook.setEnabled(true);
-                    btnMarkLost.setEnabled(true);
+                    boolean hasRow = transactionsTable.getSelectedRow() != -1;
+                    btnReturnBook.setEnabled(hasRow);
+                    btnRenewBook.setEnabled(hasRow);
+                    btnMarkLost.setEnabled(hasRow);
+                }
+            }
+        });
+
+        btnRenewBook.addActionListener(e -> {
+            int selectedRow = transactionsTable.getSelectedRow();
+            if (selectedRow == -1) return;
+
+            int txId = (Integer) transactionsTableModel.getValueAt(selectedRow, 0);
+            String defaultDays = String.valueOf(spinDuration.getValue());
+            String input = (String) JOptionPane.showInputDialog(
+                this,
+                "Masukkan jumlah hari perpanjangan untuk transaksi #" + txId + ":",
+                "Perpanjang Masa Peminjaman",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                null,
+                defaultDays
+            );
+
+            if (input != null && !input.trim().isEmpty()) {
+                try {
+                    int extraDays = Integer.parseInt(input.trim());
+                    TransactionService.RenewResult res = transactionService.renewBook(txId, extraDays);
+                    if (res.success) {
+                        JOptionPane.showMessageDialog(TransactionsPanel.this, res.message, "Perpanjangan Sukses", JOptionPane.INFORMATION_MESSAGE);
+                        loadTransactionsData(currentSearchQuery);
+                        clearForm();
+                    } else {
+                        JOptionPane.showMessageDialog(TransactionsPanel.this, res.message, "Gagal Memperpanjang", JOptionPane.WARNING_MESSAGE);
+                    }
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(this, "Masukkan jumlah hari berupa angka bulat yang valid.", "Input Tidak Valid", JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -936,8 +961,9 @@ public class TransactionsPanel extends JPanel {
         int duration = (Integer) spinDuration.getValue();
 
         try {
-            int newTxId = transactionService.issueBook(userId, bookId, duration);
-            if (newTxId > 0) {
+            TransactionService.IssueResult res = transactionService.issueBookChecked(userId, bookId, duration);
+            if (res.success) {
+                int newTxId = res.transactionId;
                 loadTransactionsData(currentSearchQuery);
                 clearForm();
                 // Ask user if they want to print receipt
@@ -952,7 +978,7 @@ public class TransactionsPanel extends JPanel {
                     printReceipt(newTxId);
                 }
             } else {
-                lblError.setText("Gagal meminjamkan buku. Buku mungkin sedang kosong.");
+                lblError.setText(res.message);
             }
         } catch (Exception ex) {
             ex.printStackTrace();

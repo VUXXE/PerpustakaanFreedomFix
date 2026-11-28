@@ -215,7 +215,7 @@ public class FinesPanel extends JPanel {
         finesTitleLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
         centerWrapper.add(finesTitleLabel, BorderLayout.NORTH);
 
-        String[] cols = {"ID Denda", "ID Transaksi", "Kode Anggota", "Nama Anggota", "Judul Buku", "Jumlah Denda", "Status", "Diperbarui Pada"};
+        String[] cols = {"ID Denda", "ID Transaksi", "Kode Anggota", "Nama Anggota", "Judul Buku", "Jenis Denda", "Jumlah Denda", "Status", "Diperbarui Pada"};
         finesTableModel = new DefaultTableModel(new Object[][]{}, cols) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
@@ -240,9 +240,9 @@ public class FinesPanel extends JPanel {
                 String code = (String) finesTableModel.getValueAt(selectedRow, 2);
                 String name = (String) finesTableModel.getValueAt(selectedRow, 3);
                 String book = (String) finesTableModel.getValueAt(selectedRow, 4);
-                String amount = (String) finesTableModel.getValueAt(selectedRow, 5);
-                String status = (String) finesTableModel.getValueAt(selectedRow, 6);
-                String updated = (String) finesTableModel.getValueAt(selectedRow, 7);
+                String amount = (String) finesTableModel.getValueAt(selectedRow, 6);
+                String status = (String) finesTableModel.getValueAt(selectedRow, 7);
+                String updated = (String) finesTableModel.getValueAt(selectedRow, 8);
 
                 txtMemberCode.setText(code);
                 txtMemberName.setText(name);
@@ -266,7 +266,7 @@ public class FinesPanel extends JPanel {
                 if (e.getClickCount() == 2) {
                     int selectedRow = finesTable.getSelectedRow();
                     if (selectedRow != -1) {
-                        String status = (String) finesTableModel.getValueAt(selectedRow, 6);
+                        String status = (String) finesTableModel.getValueAt(selectedRow, 7);
                         btnPayFine.setEnabled("Lunas".equalsIgnoreCase(status) ? false : true);
                     }
                 }
@@ -280,7 +280,7 @@ public class FinesPanel extends JPanel {
 
             final int fineId = selectedFineId != -1 ? selectedFineId : (Integer) finesTableModel.getValueAt(selectedRow, 0);
             String memberName = selectedRow != -1 ? (String) finesTableModel.getValueAt(selectedRow, 3) : txtMemberName.getText();
-            String amountStr = selectedRow != -1 ? (String) finesTableModel.getValueAt(selectedRow, 5) : txtAmount.getText();
+            String amountStr = selectedRow != -1 ? (String) finesTableModel.getValueAt(selectedRow, 6) : txtAmount.getText();
 
             int confirm = JOptionPane.showConfirmDialog(
                 this,
@@ -398,9 +398,11 @@ public class FinesPanel extends JPanel {
                     List<Fine> fines = get();
                     for (Fine f : fines) {
                         String statusIndo = "Paid".equalsIgnoreCase(f.getStatus()) ? "Lunas" : "Belum Lunas";
+                        String fineTypeIndo = "Lost".equalsIgnoreCase(f.getFineType()) ? "Buku Hilang" : "Keterlambatan";
                         finesTableModel.addRow(new Object[]{
                             f.getFineId(), f.getTransactionId(),
                             f.getMemberCode(), f.getMemberName(), f.getBookTitle(),
+                            fineTypeIndo,
                             String.format("Rp %,.2f", f.getAmount()), statusIndo,
                             f.getUpdatedAt() == null ? "-" : f.getUpdatedAt()
                         });

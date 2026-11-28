@@ -31,7 +31,9 @@ CREATE TABLE IF NOT EXISTS books (
     edition VARCHAR(100),
     total_copies INT DEFAULT 3,
     available_copies INT DEFAULT 3,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_books_isbn (isbn),
+    INDEX idx_books_title (title(191))
 );
 
 -- 3. TRANSACTIONS TABLE
@@ -39,22 +41,27 @@ CREATE TABLE IF NOT EXISTS transactions (
     transaction_id INT AUTO_INCREMENT PRIMARY KEY,
     book_id INT NOT NULL,
     user_id INT NOT NULL,
-    issue_date TEXT NOT NULL,
-    due_date TEXT NOT NULL,
-    return_date TEXT NULL,
+    issue_date DATE NOT NULL,
+    due_date DATE NOT NULL,
+    return_date DATE NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'Issued' CHECK(status IN ('Issued', 'Returned', 'Lost')),
     FOREIGN KEY (book_id) REFERENCES books(book_id) ON DELETE RESTRICT,
-    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT,
+    INDEX idx_tx_status_due (status, due_date),
+    INDEX idx_tx_user (user_id),
+    INDEX idx_tx_book (book_id)
 );
 
 -- 4. FINES TABLE
 CREATE TABLE IF NOT EXISTS fines (
     fine_id INT AUTO_INCREMENT PRIMARY KEY,
     transaction_id INT NOT NULL UNIQUE,
-    amount REAL NOT NULL DEFAULT 0.00 CHECK (amount >= 0),
+    amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00 CHECK (amount >= 0),
     status VARCHAR(50) NOT NULL DEFAULT 'Unpaid' CHECK(status IN ('Unpaid', 'Paid')),
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (transaction_id) REFERENCES transactions(transaction_id) ON DELETE CASCADE
+    fine_type VARCHAR(20) NOT NULL DEFAULT 'Overdue' CHECK(fine_type IN ('Overdue', 'Lost')),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (transaction_id) REFERENCES transactions(transaction_id) ON DELETE CASCADE,
+    INDEX idx_fines_status (status)
 );
 
 -- 5. SETTINGS TABLE
@@ -67,3 +74,4 @@ CREATE TABLE IF NOT EXISTS settings (
 INSERT IGNORE INTO settings (`key`, value) VALUES ('fine_rate', '5000');
 INSERT IGNORE INTO settings (`key`, value) VALUES ('borrow_duration', '7');
 INSERT IGNORE INTO settings (`key`, value) VALUES ('max_borrow_limit', '3');
+INSERT IGNORE INTO settings (`key`, value) VALUES ('block_borrow_with_unpaid_fines', 'true');
