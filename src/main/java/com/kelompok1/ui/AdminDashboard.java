@@ -10,6 +10,7 @@ import com.kelompok1.ui.panel.TransactionsPanel;
 import com.kelompok1.ui.panel.FinesPanel;
 import com.kelompok1.ui.panel.ReportsPanel;
 import com.kelompok1.ui.panel.SettingsPanel;
+import com.kelompok1.ui.panel.VisitsPanel;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
@@ -126,6 +127,7 @@ public class AdminDashboard extends JFrame {
         MembersPanel membersPanel = new MembersPanel();
         BooksPanel booksPanel = new BooksPanel();
         TransactionsPanel transactionsPanel = new TransactionsPanel();
+        VisitsPanel visitsPanel = new VisitsPanel();
         FinesPanel finesPanel = new FinesPanel();
         ReportsPanel reportsPanel = new ReportsPanel();
 
@@ -133,6 +135,7 @@ public class AdminDashboard extends JFrame {
         mainContent.add(membersPanel, "Members");
         mainContent.add(booksPanel, "Books");
         mainContent.add(transactionsPanel, "Transactions");
+        mainContent.add(visitsPanel, "Visits");
         mainContent.add(finesPanel, "Fines");
         mainContent.add(reportsPanel, "Reports");
         mainContent.add(new SettingsPanel(), "Settings");
@@ -142,6 +145,7 @@ public class AdminDashboard extends JFrame {
             switch (activeCard) {
                 case "Members"      -> { membersPanel.setSearchQuery(q); }
                 case "Transactions" -> { transactionsPanel.setSearchQuery(q); }
+                case "Visits"       -> { visitsPanel.setSearchQuery(q); }
                 case "Fines"        -> { finesPanel.setSearchQuery(q); }
                 default             -> {
                     cardLayout.show(mainContent, "Books");
@@ -164,6 +168,7 @@ public class AdminDashboard extends JFrame {
         private final SidebarNavButton btnMembers;
         private final SidebarNavButton btnAddBooks;
         private final SidebarNavButton btnCheckout;
+        private final SidebarNavButton btnVisits;
         private final SidebarNavButton btnFines;
         private final SidebarNavButton btnReports;
         private final SidebarNavButton btnSettings;
@@ -214,6 +219,7 @@ public class AdminDashboard extends JFrame {
             btnMembers   = createNavButton("Members",        "Members",      IconType.USERS);
             btnAddBooks  = createNavButton("Manajemen Buku", "Books",        IconType.BOOK);
             btnCheckout  = createNavButton("Transaksi",      "Transactions", IconType.TRANSACTION);
+            btnVisits    = createNavButton("Kunjungan",      "Visits",       IconType.VISITS);
             btnFines     = createNavButton("Denda",          "Fines",        IconType.FINE);
             btnReports   = createNavButton("Laporan",        "Reports",      IconType.DOCUMENT);
             btnSettings  = createNavButton("Pengaturan",     "Settings",     IconType.SETTINGS);
@@ -222,6 +228,7 @@ public class AdminDashboard extends JFrame {
             group.add(btnMembers);
             group.add(btnAddBooks);
             group.add(btnCheckout);
+            group.add(btnVisits);
             group.add(btnFines);
             group.add(btnReports);
             group.add(btnSettings);
@@ -234,6 +241,8 @@ public class AdminDashboard extends JFrame {
             add(btnAddBooks);
             add(Box.createVerticalStrut(8));
             add(btnCheckout);
+            add(Box.createVerticalStrut(8));
+            add(btnVisits);
             add(Box.createVerticalStrut(8));
             add(btnFines);
             add(Box.createVerticalStrut(8));
@@ -291,13 +300,14 @@ public class AdminDashboard extends JFrame {
                 case "Members"      -> btnMembers.setSelected(true);
                 case "Books"        -> btnAddBooks.setSelected(true);
                 case "Transactions" -> btnCheckout.setSelected(true);
+                case "Visits"       -> btnVisits.setSelected(true);
                 case "Fines"        -> btnFines.setSelected(true);
                 case "Reports"      -> btnReports.setSelected(true);
                 case "Settings"     -> btnSettings.setSelected(true);
             }
         }
 
-        private enum IconType { HOME, USERS, BOOK, TRANSACTION, FINE, DOCUMENT, SETTINGS, LOGOUT }
+        private enum IconType { HOME, USERS, BOOK, TRANSACTION, VISITS, FINE, DOCUMENT, SETTINGS, LOGOUT }
 
         private static class SidebarIcon implements Icon {
             private final IconType type;
@@ -337,6 +347,12 @@ public class AdminDashboard extends JFrame {
                         g2.drawLine(15, 7, 12, 4);
                         g2.drawLine(5, 13, 17, 13);
                         g2.drawLine(5, 13, 8, 16);
+                    }
+                    case VISITS -> {
+                        g2.drawRect(3, 3, 14, 14);
+                        g2.drawLine(7, 8, 13, 8);
+                        g2.drawLine(10, 8, 10, 14);
+                        g2.drawOval(8, 1, 4, 3);
                     }
                     case FINE -> {
                         g2.drawOval(3, 3, 14, 14);

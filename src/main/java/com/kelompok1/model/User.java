@@ -1,6 +1,10 @@
 package com.kelompok1.model;
 
 public class User {
+    public static final String[] VISITOR_CATEGORIES = {
+        "Mahasiswa", "Peneliti", "Wartawan", "Akademisi", "Umum"
+    };
+
     private int userId;
     private String memberCode;
     private String username;
@@ -11,6 +15,7 @@ public class User {
     private String role;
     private String status;
     private String address;
+    private String visitorCategory = "Umum";
     private String createdAt;
 
     public User() {}
@@ -44,6 +49,13 @@ public class User {
 
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }
+
+    public String getVisitorCategory() {
+        return visitorCategory == null || visitorCategory.isBlank() ? "Umum" : visitorCategory;
+    }
+    public void setVisitorCategory(String visitorCategory) {
+        this.visitorCategory = (visitorCategory == null || visitorCategory.isBlank()) ? "Umum" : visitorCategory;
+    }
     
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

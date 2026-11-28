@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     status VARCHAR(50) NOT NULL DEFAULT 'Active' CHECK(status IN ('Active', 'Suspended')),
     address TEXT,
     member_code VARCHAR(50) UNIQUE,
+    visitor_category VARCHAR(50) NOT NULL DEFAULT 'Umum' CHECK(visitor_category IN ('Mahasiswa', 'Peneliti', 'Wartawan', 'Akademisi', 'Umum')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -68,6 +69,21 @@ CREATE TABLE IF NOT EXISTS fines (
 CREATE TABLE IF NOT EXISTS settings (
     `key` VARCHAR(255) PRIMARY KEY,
     value VARCHAR(255) NOT NULL
+);
+
+-- 6. VISITS TABLE (Visitor Check-in)
+CREATE TABLE IF NOT EXISTS visits (
+    visit_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    member_code VARCHAR(50),
+    visitor_category VARCHAR(50) NOT NULL DEFAULT 'Umum' CHECK(visitor_category IN ('Mahasiswa', 'Peneliti', 'Wartawan', 'Akademisi', 'Umum')),
+    visit_date DATE NOT NULL,
+    check_in_time TIME NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    INDEX idx_visits_date (visit_date),
+    INDEX idx_visits_category (visitor_category),
+    INDEX idx_visits_user (user_id)
 );
 
 -- Seed default settings

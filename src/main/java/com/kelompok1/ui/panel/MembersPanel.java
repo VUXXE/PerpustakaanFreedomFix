@@ -39,6 +39,7 @@ public class MembersPanel extends JPanel {
     private JLabel lblPass;
     private JComboBox<String> comboRole;
     private JComboBox<String> comboStatus;
+    private JComboBox<String> comboVisitorCategory;
     private JTextField txtAddress;
     private JButton btnDeleteUser;
     private JButton btnEdit;
@@ -83,6 +84,11 @@ public class MembersPanel extends JPanel {
         comboStatus = new JComboBox<>(new String[]{"Active", "Suspended"});
         comboStatus.putClientProperty(FlatClientProperties.STYLE, "arc: 8; padding: 6, 10, 6, 10");
         comboStatus.setPreferredSize(new Dimension(comboStatus.getPreferredSize().width, tfHeight));
+
+        comboVisitorCategory = new JComboBox<>(User.VISITOR_CATEGORIES);
+        comboVisitorCategory.setSelectedItem("Umum");
+        comboVisitorCategory.putClientProperty(FlatClientProperties.STYLE, "arc: 8; padding: 6, 10, 6, 10");
+        comboVisitorCategory.setPreferredSize(new Dimension(comboVisitorCategory.getPreferredSize().width, tfHeight));
 
         txtAddress = UIUtils.createFormTextField("misal: Jl. Raya No. 123");
 
@@ -203,6 +209,22 @@ public class MembersPanel extends JPanel {
         fGbc.gridx = 1; formPanel.add(comboRole, fGbc);
         fGbc.gridx = 2; formPanel.add(comboStatus, fGbc);
         fGbc.gridx = 3; formPanel.add(txtAddress, fGbc);
+
+        // Row 5: Label & Field for Kategori Pengunjung
+        r++;
+        fGbc.gridy = r;
+        fGbc.insets = new Insets(6, 6, 0, 6);
+        fGbc.gridx = 0;
+        JLabel lblCategory = new JLabel("Kategori Pengunjung");
+        lblCategory.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+        lblCategory.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+        formPanel.add(lblCategory, fGbc);
+
+        r++;
+        fGbc.gridy = r;
+        fGbc.insets = new Insets(2, 6, 6, 6);
+        fGbc.gridx = 0;
+        formPanel.add(comboVisitorCategory, fGbc);
 
         // Row 5: Action Buttons Panel (Hapus, Edit, Simpan, Batal)
         r++;
@@ -325,7 +347,7 @@ public class MembersPanel extends JPanel {
         usersTitleLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
         centerWrapper.add(usersTitleLabel, BorderLayout.NORTH);
         
-        String[] cols = {"ID Pengguna", "Kode Anggota", "Nama Pengguna", "Nama Lengkap", "Email", "Telepon", "Alamat", "Peran", "Status"};
+        String[] cols = {"ID Pengguna", "Kode Anggota", "Nama Pengguna", "Nama Lengkap", "Kategori", "Email", "Telepon", "Alamat", "Peran", "Status"};
         usersTableModel = new DefaultTableModel(new Object[][]{}, cols) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
@@ -414,7 +436,8 @@ public class MembersPanel extends JPanel {
                     for (User u : users) {
                         usersTableModel.addRow(new Object[]{
                             u.getUserId(), u.getMemberCode(), u.getUsername(), u.getFullName(),
-                            u.getEmail(), u.getPhone(), u.getAddress() != null ? u.getAddress() : "", u.getRole(), u.getStatus()
+                            u.getVisitorCategory(), u.getEmail(), u.getPhone(),
+                            u.getAddress() != null ? u.getAddress() : "", u.getRole(), u.getStatus()
                         });
                     }
                     if (lblPage != null) {
@@ -457,6 +480,7 @@ public class MembersPanel extends JPanel {
                         lblPass.setText("Kata Sandi (Opsional)");
                         comboRole.setSelectedItem(u.getRole());
                         comboStatus.setSelectedItem(u.getStatus());
+                        comboVisitorCategory.setSelectedItem(u.getVisitorCategory());
                         txtAddress.setText(u.getAddress() != null ? u.getAddress() : "");
                         
                         btnDeleteUser.setEnabled(true);
@@ -485,6 +509,7 @@ public class MembersPanel extends JPanel {
         lblPass.setText("Kata Sandi*");
         comboRole.setSelectedIndex(0);
         comboStatus.setSelectedIndex(0);
+        comboVisitorCategory.setSelectedItem("Umum");
         txtAddress.setText("");
         
         btnDeleteUser.setEnabled(false);
@@ -530,6 +555,7 @@ public class MembersPanel extends JPanel {
         user.setPhone(phoneStr);
         user.setRole((String) comboRole.getSelectedItem());
         user.setStatus((String) comboStatus.getSelectedItem());
+        user.setVisitorCategory((String) comboVisitorCategory.getSelectedItem());
         user.setAddress(addressStr);
 
         SwingWorker<Boolean, Void> worker = new SwingWorker<>() {

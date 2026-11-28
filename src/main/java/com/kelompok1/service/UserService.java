@@ -40,7 +40,7 @@ public class UserService {
     }
 
     public boolean addUser(User user) throws SQLException {
-        String sql = "INSERT INTO users (username, password_hash, full_name, email, phone, role, address) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO users (username, password_hash, full_name, email, phone, role, address, visitor_category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseHelper.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setString(1, user.getUsername());
@@ -50,6 +50,7 @@ public class UserService {
             pstmt.setString(5, user.getPhone());
             pstmt.setString(6, user.getRole());
             pstmt.setString(7, user.getAddress());
+            pstmt.setString(8, user.getVisitorCategory());
             int affectedRows = pstmt.executeUpdate();
             if (affectedRows > 0) {
                 try (ResultSet rs = pstmt.getGeneratedKeys()) {
@@ -149,9 +150,9 @@ public class UserService {
     public boolean updateUser(User user, boolean changePassword) throws SQLException {
         String sql;
         if (changePassword) {
-            sql = "UPDATE users SET username = ?, password_hash = ?, full_name = ?, email = ?, phone = ?, role = ?, status = ?, address = ? WHERE user_id = ?";
+            sql = "UPDATE users SET username = ?, password_hash = ?, full_name = ?, email = ?, phone = ?, role = ?, status = ?, address = ?, visitor_category = ? WHERE user_id = ?";
         } else {
-            sql = "UPDATE users SET username = ?, full_name = ?, email = ?, phone = ?, role = ?, status = ?, address = ? WHERE user_id = ?";
+            sql = "UPDATE users SET username = ?, full_name = ?, email = ?, phone = ?, role = ?, status = ?, address = ?, visitor_category = ? WHERE user_id = ?";
         }
 
         try (Connection conn = DatabaseHelper.getConnection();
@@ -167,6 +168,7 @@ public class UserService {
             pstmt.setString(idx++, user.getRole());
             pstmt.setString(idx++, user.getStatus());
             pstmt.setString(idx++, user.getAddress());
+            pstmt.setString(idx++, user.getVisitorCategory());
             pstmt.setInt(idx++, user.getUserId());
             return pstmt.executeUpdate() > 0;
         }
@@ -266,6 +268,9 @@ public class UserService {
         user.setStatus(rs.getString("status"));
         try {
             user.setAddress(rs.getString("address"));
+        } catch (SQLException ignored) {}
+        try {
+            user.setVisitorCategory(rs.getString("visitor_category"));
         } catch (SQLException ignored) {}
         user.setCreatedAt(rs.getString("created_at"));
         return user;
