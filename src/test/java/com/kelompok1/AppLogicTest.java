@@ -7,11 +7,15 @@ import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
+import com.kelompok1.ui.CameraQrScanner;
 import com.kelompok1.ui.QrCodeHelper;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.design.JasperDesign;
 import net.sf.jasperreports.engine.xml.JRXmlLoader;
+import org.bytedeco.opencv.global.opencv_core;
+import org.bytedeco.opencv.opencv_core.Mat;
+import org.bytedeco.opencv.opencv_videoio.VideoCapture;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -194,5 +198,19 @@ class AppLogicTest {
         assertFalse(svc.createAdminBooking("   ", false, LocalDate.now().plusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Rapat", "Booked").success);
         assertFalse(svc.createAdminBooking("", true, LocalDate.now().minusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Acara", "In Use").success);
         assertFalse(svc.checkInMemberToday("   ").success);
+    }
+
+    @Test
+    void openCvAndOpenBlasNativeLibrariesLoadCleanly() {
+        CameraQrScanner.ensureOpenCvLoaded();
+
+        try (Mat raw = new Mat(8, 8, opencv_core.CV_8UC3);
+             Mat flipped = new Mat();
+             VideoCapture capture = new VideoCapture()) {
+            opencv_core.flip(raw, flipped, 1);
+            assertEquals(8, flipped.cols());
+            assertEquals(8, flipped.rows());
+            assertFalse(capture.isOpened());
+        }
     }
 }
