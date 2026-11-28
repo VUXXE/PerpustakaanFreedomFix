@@ -244,7 +244,7 @@ public class DiscussionRoomPanel extends JPanel {
             date = LocalDate.parse(txtDate.getText().trim());
         } catch (DateTimeParseException ex) {
             lblFeedback.setForeground(DesignSystem.ERROR);
-            lblFeedback.setText("✕ Format tanggal harus YYYY-MM-DD.");
+            lblFeedback.setText("Format tanggal harus YYYY-MM-DD.");
             return;
         }
 
@@ -267,13 +267,13 @@ public class DiscussionRoomPanel extends JPanel {
                     RoomBookingService.BookingResult res = get();
                     if (res.success) {
                         lblFeedback.setForeground(DesignSystem.SUCCESS);
-                        lblFeedback.setText("✓ " + res.message);
+                        lblFeedback.setText(res.message);
                         autocomplete.clearInput("Siap menerima kode anggota pemesan.");
                         txtPurpose.setText("");
                         loadBookings();
                     } else {
                         lblFeedback.setForeground(DesignSystem.ERROR);
-                        lblFeedback.setText("✕ " + res.message);
+                        lblFeedback.setText(res.message);
                     }
                 } catch (Exception ex) {
                     lblFeedback.setForeground(DesignSystem.ERROR);
