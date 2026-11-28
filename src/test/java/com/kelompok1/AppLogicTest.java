@@ -1,16 +1,21 @@
 package com.kelompok1;
 
 import com.kelompok1.model.Fine;
+import com.kelompok1.model.RoomBooking;
 import com.kelompok1.model.User;
 import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
+import com.kelompok1.ui.CameraQrScanner;
 import com.kelompok1.ui.QrCodeHelper;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.design.JasperDesign;
 import net.sf.jasperreports.engine.xml.JRXmlLoader;
+import org.bytedeco.opencv.global.opencv_core;
+import org.bytedeco.opencv.opencv_core.Mat;
+import org.bytedeco.opencv.opencv_videoio.VideoCapture;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -138,5 +143,74 @@ class AppLogicTest {
 
         var overCapRes = svc.createBooking("MEM-0001", LocalDate.now(), LocalTime.of(9, 0), LocalTime.of(11, 0), 9, "Rapat");
         assertFalse(overCapRes.success);
+    }
+
+    @Test
+    void roomBookingSelfServiceRulesAndSlotHelpersWork() {
+        LocalDate today = LocalDate.of(2026, 11, 28);
+        LocalTime morning = LocalTime.of(9, 30);
+
+        // Past date rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.minusDays(1), LocalTime.of(10, 0), LocalTime.of(11, 0), today, morning));
+        // Too far in future rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.plusDays(8), LocalTime.of(10, 0), LocalTime.of(11, 0), today, morning));
+        // Past slot today (08:00-09:00 at 09:30) rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today, LocalTime.of(8, 0), LocalTime.of(9, 0), today, morning));
+        // Current slot today (09:00-10:00 at 09:30) allowed
+        assertNull(RoomBookingService.validateDateAndTime(today, LocalTime.of(9, 0), LocalTime.of(10, 0), today, morning));
+        // Duration > MAX_DURATION_HOURS (4h) rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.plusDays(1), LocalTime.of(9, 0), LocalTime.of(13, 0), today, morning));
+        // Outside operating hours rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.plusDays(1), LocalTime.of(7, 0), LocalTime.of(8, 0), today, morning));
+        // Valid 3-hour booking tomorrow allowed
+        assertNull(RoomBookingService.validateDateAndTime(today.plusDays(1), LocalTime.of(10, 0), LocalTime.of(13, 0), today, morning));
+
+        // Slot blocking ignores Cancelled and matches overlapping Booked/In Use
+        RoomBooking cancelled = new RoomBooking();
+        cancelled.setStartTime("10:00");
+        cancelled.setEndTime("12:00");
+        cancelled.setStatus("Cancelled");
+
+        RoomBooking booked = new RoomBooking();
+        booked.setStartTime("13:00");
+        booked.setEndTime("15:00");
+        booked.setStatus("Booked");
+
+        var dayList = java.util.List.of(cancelled, booked);
+        assertNull(RoomBookingService.findBlockingBooking(LocalTime.of(10, 0), dayList));
+        assertSame(booked, RoomBookingService.findBlockingBooking(LocalTime.of(13, 0), dayList));
+        assertSame(booked, RoomBookingService.findBlockingBooking(LocalTime.of(14, 0), dayList));
+        assertNull(RoomBookingService.findBlockingBooking(LocalTime.of(15, 0), dayList));
+
+        // Room status snapshot
+        var statusFree = RoomBookingService.computeRoomStatus(dayList, LocalTime.of(11, 0));
+        assertFalse(statusFree.occupiedNow);
+        assertEquals("Tersedia Sekarang", statusFree.statusText);
+
+        var statusBusy = RoomBookingService.computeRoomStatus(dayList, LocalTime.of(13, 30));
+        assertTrue(statusBusy.occupiedNow);
+
+        // createMemberBooking rejects null/invalid user before DB call
+        RoomBookingService svc = new RoomBookingService();
+        assertFalse(svc.createMemberBooking(null, today.plusDays(1), LocalTime.of(10, 0), LocalTime.of(11, 0), 4, "Rapat").success);
+
+        // createAdminBooking & checkInMemberToday validation before DB call
+        assertFalse(svc.createAdminBooking("   ", false, LocalDate.now().plusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Rapat", "Booked").success);
+        assertFalse(svc.createAdminBooking("", true, LocalDate.now().minusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Acara", "In Use").success);
+        assertFalse(svc.checkInMemberToday("   ").success);
+    }
+
+    @Test
+    void openCvAndOpenBlasNativeLibrariesLoadCleanly() {
+        CameraQrScanner.ensureOpenCvLoaded();
+
+        try (Mat raw = new Mat(8, 8, opencv_core.CV_8UC3);
+             Mat flipped = new Mat();
+             VideoCapture capture = new VideoCapture()) {
+            opencv_core.flip(raw, flipped, 1);
+            assertEquals(8, flipped.cols());
+            assertEquals(8, flipped.rows());
+            assertFalse(capture.isOpened());
+        }
     }
 }

@@ -10,6 +10,7 @@ import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.FineService;
 import com.kelompok1.service.SettingsService;
 import com.kelompok1.service.UserService;
+import com.kelompok1.ui.panel.MemberRoomBookingPanel;
 import com.kelompok1.ui.panel.UIUtils;
 import com.kelompok1.util.DesignSystem;
 
@@ -28,6 +29,7 @@ public class MemberDashboard extends JFrame {
 
     private MemberHomePanel homePanel;
     private SearchCatalogPanel catalogPanel;
+    private MemberRoomBookingPanel roomPanel;
     private BorrowedBooksPanel borrowedPanel;
     private FinesLedgerPanel finesPanel;
     private MemberSettingsPanel settingsPanel;
@@ -74,12 +76,14 @@ public class MemberDashboard extends JFrame {
         // Initialize Panels
         homePanel = new MemberHomePanel(loggedInUser);
         catalogPanel = new SearchCatalogPanel();
+        roomPanel = new MemberRoomBookingPanel(loggedInUser);
         borrowedPanel = new BorrowedBooksPanel(loggedInUser.getUserId());
         finesPanel = new FinesLedgerPanel(loggedInUser.getUserId());
         settingsPanel = new MemberSettingsPanel();
 
         mainContentPanel.add(homePanel, "Dashboard");
         mainContentPanel.add(catalogPanel, "Catalog");
+        mainContentPanel.add(roomPanel, "Room");
         mainContentPanel.add(borrowedPanel, "Borrowed");
         mainContentPanel.add(finesPanel, "Fines");
         mainContentPanel.add(settingsPanel, "Settings");
@@ -99,6 +103,8 @@ public class MemberDashboard extends JFrame {
             homePanel.refreshData();
         } else if (tabName.equals("Catalog")) {
             catalogPanel.refreshTable();
+        } else if (tabName.equals("Room")) {
+            roomPanel.refreshData();
         } else if (tabName.equals("Borrowed")) {
             borrowedPanel.refreshTable();
         } else if (tabName.equals("Fines")) {
@@ -126,6 +132,7 @@ public class MemberDashboard extends JFrame {
         private final SidebarListener listener;
         private final SidebarNavButton btnDashboard;
         private final SidebarNavButton btnCatalog;
+        private final SidebarNavButton btnRoom;
         private final SidebarNavButton btnBorrowed;
         private final SidebarNavButton btnFines;
         private final SidebarNavButton btnSettings;
@@ -174,12 +181,14 @@ public class MemberDashboard extends JFrame {
             ButtonGroup group = new ButtonGroup();
             btnDashboard = createNavButton("Beranda",       "Dashboard", IconType.HOME);
             btnCatalog   = createNavButton("Katalog Buku",  "Catalog",   IconType.BOOK);
+            btnRoom      = createNavButton("Ruang Diskusi", "Room",      IconType.ROOM);
             btnBorrowed  = createNavButton("Pinjaman Saya", "Borrowed",  IconType.TRANSACTION);
             btnFines     = createNavButton("Tagihan Denda", "Fines",     IconType.FINE);
             btnSettings  = createNavButton("Pengaturan",    "Settings",  IconType.SETTINGS);
 
             group.add(btnDashboard);
             group.add(btnCatalog);
+            group.add(btnRoom);
             group.add(btnBorrowed);
             group.add(btnFines);
             group.add(btnSettings);
@@ -188,6 +197,8 @@ public class MemberDashboard extends JFrame {
             add(btnDashboard);
             add(Box.createVerticalStrut(8));
             add(btnCatalog);
+            add(Box.createVerticalStrut(8));
+            add(btnRoom);
             add(Box.createVerticalStrut(8));
             add(btnSettings);
             add(Box.createVerticalGlue());
@@ -238,13 +249,14 @@ public class MemberDashboard extends JFrame {
             switch (tabName) {
                 case "Dashboard" -> btnDashboard.setSelected(true);
                 case "Catalog"   -> btnCatalog.setSelected(true);
+                case "Room"      -> btnRoom.setSelected(true);
                 case "Borrowed"  -> btnBorrowed.setSelected(true);
                 case "Fines"     -> btnFines.setSelected(true);
                 case "Settings"  -> btnSettings.setSelected(true);
             }
         }
 
-        private enum IconType { HOME, USERS, BOOK, TRANSACTION, FINE, DOCUMENT, SETTINGS, LOGOUT }
+        private enum IconType { HOME, USERS, BOOK, ROOM, TRANSACTION, FINE, DOCUMENT, SETTINGS, LOGOUT }
 
         private static class SidebarIcon implements Icon {
             private final IconType type;
@@ -278,6 +290,12 @@ public class MemberDashboard extends JFrame {
                     case BOOK -> {
                         g2.drawRect(3, 3, 14, 14);
                         g2.drawLine(10, 3, 10, 17);
+                    }
+                    case ROOM -> {
+                        g2.drawRect(3, 4, 14, 13);
+                        g2.drawLine(3, 8, 17, 8);
+                        g2.drawLine(7, 2, 7, 5);
+                        g2.drawLine(13, 2, 13, 5);
                     }
                     case TRANSACTION -> {
                         g2.drawLine(3, 7, 15, 7);
