@@ -1,6 +1,7 @@
 package com.kelompok1;
 
 import com.kelompok1.model.Fine;
+import com.kelompok1.model.RoomBooking;
 import com.kelompok1.model.User;
 import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.TransactionService;
@@ -138,5 +139,55 @@ class AppLogicTest {
 
         var overCapRes = svc.createBooking("MEM-0001", LocalDate.now(), LocalTime.of(9, 0), LocalTime.of(11, 0), 9, "Rapat");
         assertFalse(overCapRes.success);
+    }
+
+    @Test
+    void roomBookingSelfServiceRulesAndSlotHelpersWork() {
+        LocalDate today = LocalDate.of(2026, 11, 28);
+        LocalTime morning = LocalTime.of(9, 30);
+
+        // Past date rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.minusDays(1), LocalTime.of(10, 0), LocalTime.of(11, 0), today, morning));
+        // Too far in future rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.plusDays(8), LocalTime.of(10, 0), LocalTime.of(11, 0), today, morning));
+        // Past slot today (08:00-09:00 at 09:30) rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today, LocalTime.of(8, 0), LocalTime.of(9, 0), today, morning));
+        // Current slot today (09:00-10:00 at 09:30) allowed
+        assertNull(RoomBookingService.validateDateAndTime(today, LocalTime.of(9, 0), LocalTime.of(10, 0), today, morning));
+        // Duration > MAX_DURATION_HOURS (4h) rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.plusDays(1), LocalTime.of(9, 0), LocalTime.of(13, 0), today, morning));
+        // Outside operating hours rejected
+        assertNotNull(RoomBookingService.validateDateAndTime(today.plusDays(1), LocalTime.of(7, 0), LocalTime.of(8, 0), today, morning));
+        // Valid 3-hour booking tomorrow allowed
+        assertNull(RoomBookingService.validateDateAndTime(today.plusDays(1), LocalTime.of(10, 0), LocalTime.of(13, 0), today, morning));
+
+        // Slot blocking ignores Cancelled and matches overlapping Booked/In Use
+        RoomBooking cancelled = new RoomBooking();
+        cancelled.setStartTime("10:00");
+        cancelled.setEndTime("12:00");
+        cancelled.setStatus("Cancelled");
+
+        RoomBooking booked = new RoomBooking();
+        booked.setStartTime("13:00");
+        booked.setEndTime("15:00");
+        booked.setStatus("Booked");
+
+        var dayList = java.util.List.of(cancelled, booked);
+        assertNull(RoomBookingService.findBlockingBooking(LocalTime.of(10, 0), dayList));
+        assertSame(booked, RoomBookingService.findBlockingBooking(LocalTime.of(13, 0), dayList));
+        assertSame(booked, RoomBookingService.findBlockingBooking(LocalTime.of(14, 0), dayList));
+        assertNull(RoomBookingService.findBlockingBooking(LocalTime.of(15, 0), dayList));
+
+        // Room status snapshot
+        var statusFree = RoomBookingService.computeRoomStatus(dayList, LocalTime.of(11, 0));
+        assertFalse(statusFree.occupiedNow);
+        assertEquals("Tersedia Sekarang", statusFree.statusText);
+
+        var statusBusy = RoomBookingService.computeRoomStatus(dayList, LocalTime.of(13, 30));
+        assertTrue(statusBusy.occupiedNow);
+
+        // createMemberBooking rejects null/invalid user before DB call
+        RoomBookingService svc = new RoomBookingService();
+        assertFalse(svc.createMemberBooking(null, today.plusDays(1), LocalTime.of(10, 0), LocalTime.of(11, 0), 4, "Rapat").success);
     }
 }
