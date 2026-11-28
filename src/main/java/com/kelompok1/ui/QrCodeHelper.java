@@ -62,132 +62,96 @@ public final class QrCodeHelper {
         String status = user.getStatus() != null && !user.getStatus().isBlank()
                 ? user.getStatus().trim() : "Active";
         boolean isActive = "Active".equalsIgnoreCase(status);
-        String email = user.getEmail() != null && !user.getEmail().isBlank() ? user.getEmail().trim() : "-";
-        String phone = user.getPhone() != null && !user.getPhone().isBlank() ? user.getPhone().trim() : "-";
 
-        BufferedImage qr = generateQrImage(memberCode, 196);
+        BufferedImage qr = generateQrImage(memberCode, 200);
         BufferedImage card = new BufferedImage(ID_CARD_WIDTH, ID_CARD_HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = card.createGraphics();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // Card base with rounded clip
-        RoundRectangle2D cardShape = new RoundRectangle2D.Double(0, 0, ID_CARD_WIDTH, ID_CARD_HEIGHT, 28, 28);
+        // Clean white card base
+        RoundRectangle2D cardShape = new RoundRectangle2D.Double(0, 0, ID_CARD_WIDTH, ID_CARD_HEIGHT, 24, 24);
         g2.setClip(cardShape);
         g2.setColor(Color.WHITE);
         g2.fillRect(0, 0, ID_CARD_WIDTH, ID_CARD_HEIGHT);
 
-        // Header gradient band
-        int headerH = 104;
-        GradientPaint headerGp = new GradientPaint(
-                0, 0, DesignSystem.PRIMARY,
-                ID_CARD_WIDTH, headerH, DesignSystem.PRIMARY_CONTAINER
-        );
-        g2.setPaint(headerGp);
+        // Simple flat header bar
+        int headerH = 76;
+        g2.setColor(DesignSystem.PRIMARY);
         g2.fillRect(0, 0, ID_CARD_WIDTH, headerH);
 
-        // Decorative subtle circle accent in header
-        g2.setColor(new Color(255, 255, 255, 18));
-        g2.fillOval(ID_CARD_WIDTH - 150, -60, 210, 210);
-        g2.fillOval(ID_CARD_WIDTH - 230, 20, 120, 120);
-
-        // Header logo + title
-        int textStartX = 32;
+        int textStartX = 36;
         try {
             URL logoUrl = QrCodeHelper.class.getResource("/images/LOGO2.png");
             BufferedImage logo = logoUrl != null ? ImageIO.read(logoUrl) : null;
             if (logo != null) {
-                int lh = 48;
+                int lh = 36;
                 int lw = (logo.getWidth() * lh) / logo.getHeight();
-                g2.drawImage(logo, 32, (headerH - lh) / 2, lw, lh, null);
-                textStartX = 32 + lw + 14;
+                g2.drawImage(logo, 36, (headerH - lh) / 2, lw, lh, null);
+                textStartX = 36 + lw + 12;
             }
         } catch (Exception ignored) {}
 
-        g2.setColor(new Color(255, 210, 210));
+        g2.setColor(Color.WHITE);
+        g2.setFont(DesignSystem.displayFont(17f, Font.BOLD));
+        g2.drawString("PERPUSTAKAAN FREEDOM", textStartX, 44);
+
+        g2.setColor(new Color(255, 255, 255, 200));
         g2.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
-        g2.drawString("KARTU ANGGOTA DIGITAL • SEUMUR HIDUP", textStartX, 42);
+        String cardType = "KARTU ANGGOTA";
+        int cardTypeW = g2.getFontMetrics().stringWidth(cardType);
+        g2.drawString(cardType, ID_CARD_WIDTH - cardTypeW - 36, 43);
 
-        g2.setColor(Color.WHITE);
-        g2.setFont(DesignSystem.displayFont(20f, Font.BOLD));
-        g2.drawString("PERPUSTAKAAN FREEDOM", textStartX, 68);
-
-        // Status pill on top-right of header
-        String statusLabel = isActive ? "AKTIF" : "NON-AKTIF";
-        g2.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
-        FontMetrics statusFm = g2.getFontMetrics();
-        int pillW = statusFm.stringWidth(statusLabel) + 26;
-        int pillX = ID_CARD_WIDTH - pillW - 32;
-        g2.setColor(isActive ? new Color(0x1b7f37) : new Color(0xba1a1a));
-        g2.fillRoundRect(pillX, 36, pillW, 30, 15, 15);
-        g2.setColor(Color.WHITE);
-        g2.drawString(statusLabel, pillX + 13, 55);
-
-        // Left body: Member details
-        int bodyX = 34;
-        int bodyY = headerH + 34;
-
-        // Initials avatar + Name
-        String initial = fullName.substring(0, 1).toUpperCase();
-        g2.setColor(new Color(0xfaeaec));
-        g2.fillOval(bodyX, bodyY - 6, 48, 48);
-        g2.setColor(DesignSystem.PRIMARY);
-        g2.setFont(DesignSystem.displayFont(20f, Font.BOLD));
-        FontMetrics initFm = g2.getFontMetrics();
-        g2.drawString(initial, bodyX + (48 - initFm.stringWidth(initial)) / 2, bodyY + 25);
+        // Left body: clean typography & essential details
+        int bodyX = 36;
+        int bodyY = headerH + 46;
 
         g2.setColor(DesignSystem.ON_SURFACE);
-        g2.setFont(DesignSystem.displayFont(21f, Font.BOLD));
-        String displayName = ellipsize(fullName, g2.getFontMetrics(), 340);
-        g2.drawString(displayName, bodyX + 62, bodyY + 14);
+        g2.setFont(DesignSystem.displayFont(24f, Font.BOLD));
+        String displayName = ellipsize(fullName, g2.getFontMetrics(), 370);
+        g2.drawString(displayName, bodyX, bodyY);
 
         g2.setColor(DesignSystem.PRIMARY);
-        g2.setFont(DesignSystem.bodyFont(13f, Font.BOLD));
-        g2.drawString(memberCode + "  •  " + category, bodyX + 62, bodyY + 36);
+        g2.setFont(DesignSystem.bodyFont(15f, Font.BOLD));
+        g2.drawString(memberCode, bodyX, bodyY + 28);
 
-        // Divider line
-        int divY = bodyY + 62;
+        int divY = bodyY + 52;
         g2.setColor(DesignSystem.OUTLINE_VARIANT);
-        g2.drawLine(bodyX, divY, 430, divY);
+        g2.drawLine(bodyX, divY, 410, divY);
 
-        // Detail rows
-        drawDetailRow(g2, "Email", ellipsize(email, g2.getFontMetrics(), 270), bodyX, divY + 32);
-        drawDetailRow(g2, "Telepon", ellipsize(phone, g2.getFontMetrics(), 270), bodyX, divY + 68);
-        drawDetailRow(g2, "Kategori", category, bodyX, divY + 104);
+        drawDetailRow(g2, "Kategori", category, bodyX, divY + 34);
+        drawDetailRow(g2, "Status", isActive ? "Aktif" : "Non-Aktif", bodyX, divY + 66);
 
-        // Right body: QR container
-        int qrBoxSize = 216;
-        int qrBoxX = ID_CARD_WIDTH - qrBoxSize - 32;
-        int qrBoxY = headerH + 26;
-        g2.setColor(DesignSystem.SURFACE_CONTAINER_LOW);
-        g2.fillRoundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize + 34, 18, 18);
-        g2.setColor(DesignSystem.OUTLINE_VARIANT);
-        g2.setStroke(new BasicStroke(1.2f));
-        g2.drawRoundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize + 34, 18, 18);
-
-        g2.setColor(Color.WHITE);
-        g2.fillRoundRect(qrBoxX + 10, qrBoxY + 10, qr.getWidth(), qr.getHeight(), 10, 10);
-        g2.drawImage(qr, qrBoxX + 10, qrBoxY + 10, null);
-
-        g2.setColor(DesignSystem.ON_SURFACE_VARIANT);
-        g2.setFont(DesignSystem.bodyFont(10.5f, Font.BOLD));
-        String scanCap = "SCAN UNTUK CHECK-IN";
-        FontMetrics capFm = g2.getFontMetrics();
-        g2.drawString(scanCap, qrBoxX + (qrBoxSize - capFm.stringWidth(scanCap)) / 2, qrBoxY + qrBoxSize + 20);
-
-        // Footer bar
-        g2.setColor(DesignSystem.SURFACE_CONTAINER_LOW);
-        g2.fillRect(0, ID_CARD_HEIGHT - 44, ID_CARD_WIDTH, 44);
         g2.setColor(DesignSystem.ON_SURFACE_VARIANT);
         g2.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
-        g2.drawString("Berlaku seumur hidup untuk check-in kunjungan, baca di tempat (open access) & ruang diskusi.", 32, ID_CARD_HEIGHT - 18);
+        g2.drawString("Berlaku seumur hidup", bodyX, ID_CARD_HEIGHT - 32);
+
+        // Right body: clean QR code with subtle frame
+        int qrSize = qr.getWidth();
+        int pad = 12;
+        int frameSize = qrSize + pad * 2;
+        int qrBoxX = ID_CARD_WIDTH - frameSize - 36;
+        int qrBoxY = headerH + (ID_CARD_HEIGHT - headerH - frameSize - 24) / 2;
+
+        g2.setColor(Color.WHITE);
+        g2.fillRoundRect(qrBoxX, qrBoxY, frameSize, frameSize, 14, 14);
+        g2.setColor(DesignSystem.OUTLINE_VARIANT);
+        g2.setStroke(new BasicStroke(1f));
+        g2.drawRoundRect(qrBoxX, qrBoxY, frameSize, frameSize, 14, 14);
+        g2.drawImage(qr, qrBoxX + pad, qrBoxY + pad, null);
+
+        g2.setColor(DesignSystem.ON_SURFACE_VARIANT);
+        g2.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
+        String scanCap = "Scan untuk Check-in";
+        FontMetrics capFm = g2.getFontMetrics();
+        g2.drawString(scanCap, qrBoxX + (frameSize - capFm.stringWidth(scanCap)) / 2, qrBoxY + frameSize + 20);
 
         // Subtle outer border
         g2.setClip(null);
         g2.setColor(DesignSystem.OUTLINE_VARIANT);
-        g2.setStroke(new BasicStroke(1.5f));
-        g2.drawRoundRect(0, 0, ID_CARD_WIDTH - 1, ID_CARD_HEIGHT - 1, 28, 28);
+        g2.setStroke(new BasicStroke(1.2f));
+        g2.drawRoundRect(0, 0, ID_CARD_WIDTH - 1, ID_CARD_HEIGHT - 1, 24, 24);
 
         g2.dispose();
         return card;
