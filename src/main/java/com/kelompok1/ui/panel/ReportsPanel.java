@@ -11,6 +11,7 @@ import com.kelompok1.util.DesignSystem;
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
+import org.jfree.chart.axis.NumberAxis;
 import org.jfree.chart.labels.StandardPieSectionLabelGenerator;
 import org.jfree.chart.plot.CategoryPlot;
 import org.jfree.chart.plot.PiePlot;
@@ -97,7 +98,7 @@ public class ReportsPanel extends JPanel {
     }
 
     private JScrollPane createPdfReportsPanel() {
-        JPanel mainGrid = new JPanel(new GridLayout(0, 2, 20, 20));
+        JPanel mainGrid = new ScrollableGridPanel(0, 2, 20, 20);
         mainGrid.setOpaque(false);
         mainGrid.setBorder(BorderFactory.createEmptyBorder(20, 0, 20, 0));
 
@@ -110,6 +111,8 @@ public class ReportsPanel extends JPanel {
         mainGrid.add(createRoomBookingsCard());
 
         JScrollPane scrollPane = new JScrollPane(mainGrid);
+        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
@@ -117,19 +120,36 @@ public class ReportsPanel extends JPanel {
     }
 
     private JScrollPane createAnalyticsPanel() {
-        analyticsContentPanel = new JPanel(new GridLayout(0, 2, 20, 20));
+        analyticsContentPanel = new ScrollableGridPanel(0, 2, 20, 20);
         analyticsContentPanel.setOpaque(false);
         analyticsContentPanel.setBorder(BorderFactory.createEmptyBorder(20, 0, 20, 0));
-        
+
         JLabel loadingLabel = new JLabel("Memuat Grafik...", SwingConstants.CENTER);
         loadingLabel.setFont(DesignSystem.displayFont(14f, Font.ITALIC));
         analyticsContentPanel.add(loadingLabel);
-        
+
         JScrollPane scrollPane = new JScrollPane(analyticsContentPanel);
+        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         return scrollPane;
+    }
+
+    /**
+     * Grid container that tracks viewport width inside JScrollPane to prevent horizontal overflow.
+     */
+    private static class ScrollableGridPanel extends JPanel implements Scrollable {
+        ScrollableGridPanel(int rows, int cols, int hgap, int vgap) {
+            super(new GridLayout(rows, cols, hgap, vgap));
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) { return 64; }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
 
     private void loadAnalyticsData() {
@@ -201,16 +221,9 @@ public class ReportsPanel extends JPanel {
 
                     // Visitor Background Pie Chart (Monthly)
                     DefaultPieDataset<String> pieDataset = new DefaultPieDataset<>();
-                    int totalVisits = 0;
                     for (Map.Entry<String, Integer> entry : visitorBreakdown.entrySet()) {
-                        totalVisits += entry.getValue();
                         if (entry.getValue() > 0) {
                             pieDataset.setValue(entry.getKey(), entry.getValue());
-                        }
-                    }
-                    if (totalVisits == 0) {
-                        for (String cat : visitorBreakdown.keySet()) {
-                            pieDataset.setValue(cat, 0);
                         }
                     }
                     ChartPanel pieChartPanel = ChartUtils.createVisitorPieChart(pieDataset);
@@ -777,7 +790,7 @@ public class ReportsPanel extends JPanel {
         }
     }
 
-    private static class ChartUtils {
+    public static class ChartUtils {
         public static ChartPanel createTopBooksBarChart(DefaultCategoryDataset dataset, String title) {
             JFreeChart chart = ChartFactory.createBarChart(
                     "",
@@ -792,17 +805,17 @@ public class ReportsPanel extends JPanel {
             applyModernTheme(chart);
 
             CategoryPlot plot = chart.getCategoryPlot();
+            plot.setNoDataMessage("Belum ada data buku terlaris.");
+            plot.getDomainAxis().setMaximumCategoryLabelWidthRatio(0.35f);
+            configureCountAxis(plot, dataset);
+
             BarRenderer renderer = (BarRenderer) plot.getRenderer();
             renderer.setSeriesPaint(0, DesignSystem.PRIMARY);
             renderer.setShadowVisible(false);
             renderer.setBarPainter(new org.jfree.chart.renderer.category.StandardBarPainter());
             renderer.setMaximumBarWidth(0.5);
 
-            ChartPanel chartPanel = new ChartPanel(chart);
-            chartPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-            chartPanel.setBackground(DesignSystem.SURFACE);
-            chartPanel.setOpaque(false);
-            return chartPanel;
+            return buildChartPanel(chart);
         }
 
         public static ChartPanel createCirculationLineChart(DefaultCategoryDataset dataset, String title) {
@@ -819,21 +832,19 @@ public class ReportsPanel extends JPanel {
             applyModernTheme(chart);
 
             CategoryPlot plot = chart.getCategoryPlot();
+            plot.setNoDataMessage("Belum ada aktivitas sirkulasi dalam 7 hari terakhir.");
+            configureCountAxis(plot, dataset);
+
             LineAndShapeRenderer renderer = (LineAndShapeRenderer) plot.getRenderer();
-            
             renderer.setSeriesPaint(0, DesignSystem.PRIMARY);
             renderer.setSeriesStroke(0, new BasicStroke(2.5f));
             renderer.setSeriesShapesVisible(0, true);
-            
+
             renderer.setSeriesPaint(1, DesignSystem.TERTIARY);
             renderer.setSeriesStroke(1, new BasicStroke(2.5f));
             renderer.setSeriesShapesVisible(1, true);
 
-            ChartPanel chartPanel = new ChartPanel(chart);
-            chartPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-            chartPanel.setBackground(DesignSystem.SURFACE);
-            chartPanel.setOpaque(false);
-            return chartPanel;
+            return buildChartPanel(chart);
         }
 
         public static ChartPanel createVisitorPieChart(DefaultPieDataset<String> dataset) {
@@ -853,6 +864,8 @@ public class ReportsPanel extends JPanel {
                     "{0}: {1} ({2})", new DecimalFormat("0"), new DecimalFormat("0.0%")
             ));
             plot.setNoDataMessage("Belum ada data kunjungan pada bulan ini.");
+            plot.setNoDataMessageFont(DesignSystem.bodyFont(13f, Font.ITALIC));
+            plot.setNoDataMessagePaint(DesignSystem.ON_SURFACE_VARIANT);
 
             plot.setSectionPaint("Mahasiswa", DesignSystem.PRIMARY);
             plot.setSectionPaint("Peneliti", DesignSystem.TERTIARY);
@@ -867,20 +880,59 @@ public class ReportsPanel extends JPanel {
                 chart.getLegend().setBorder(0, 0, 0, 0);
             }
 
+            return buildChartPanel(chart);
+        }
+
+        private static ChartPanel buildChartPanel(JFreeChart chart) {
             ChartPanel chartPanel = new ChartPanel(chart);
-            chartPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+            chartPanel.setPreferredSize(new Dimension(420, 290));
+            chartPanel.setMinimumSize(new Dimension(280, 240));
+            chartPanel.setMinimumDrawWidth(200);
+            chartPanel.setMinimumDrawHeight(180);
+            chartPanel.setMaximumDrawWidth(1200);
+            chartPanel.setMaximumDrawHeight(800);
+            chartPanel.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
             chartPanel.setBackground(DesignSystem.SURFACE);
             chartPanel.setOpaque(false);
             return chartPanel;
         }
 
+        private static void configureCountAxis(CategoryPlot plot, DefaultCategoryDataset dataset) {
+            if (!(plot.getRangeAxis() instanceof NumberAxis rangeAxis)) {
+                return;
+            }
+            rangeAxis.setStandardTickUnits(NumberAxis.createIntegerTickUnits());
+            rangeAxis.setAutoRangeIncludesZero(true);
+            rangeAxis.setLowerMargin(0.0);
+            rangeAxis.setUpperMargin(0.15);
+
+            double maxVal = 0.0;
+            if (dataset != null) {
+                for (int r = 0; r < dataset.getRowCount(); r++) {
+                    for (int c = 0; c < dataset.getColumnCount(); c++) {
+                        Number val = dataset.getValue(r, c);
+                        if (val != null && val.doubleValue() > maxVal) {
+                            maxVal = val.doubleValue();
+                        }
+                    }
+                }
+            }
+            if (maxVal < 5.0) {
+                rangeAxis.setRange(0.0, 5.0);
+            } else {
+                rangeAxis.setAutoRange(true);
+            }
+        }
+
         private static void applyModernTheme(JFreeChart chart) {
             chart.setBackgroundPaint(DesignSystem.SURFACE);
-            
+
             CategoryPlot plot = chart.getCategoryPlot();
             plot.setBackgroundPaint(DesignSystem.SURFACE);
             plot.setOutlineVisible(false);
-            
+            plot.setNoDataMessageFont(DesignSystem.bodyFont(13f, Font.ITALIC));
+            plot.setNoDataMessagePaint(DesignSystem.ON_SURFACE_VARIANT);
+
             plot.setDomainGridlinesVisible(true);
             plot.setDomainGridlinePaint(DesignSystem.OUTLINE_VARIANT);
             plot.setRangeGridlinesVisible(true);

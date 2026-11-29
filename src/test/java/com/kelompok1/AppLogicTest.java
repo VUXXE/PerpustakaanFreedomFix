@@ -10,6 +10,7 @@ import com.kelompok1.service.VisitService;
 import com.kelompok1.ui.CameraQrScanner;
 import com.kelompok1.ui.MemberDashboard;
 import com.kelompok1.ui.QrCodeHelper;
+import com.kelompok1.ui.panel.ReportsPanel;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.design.JasperDesign;
@@ -17,6 +18,9 @@ import net.sf.jasperreports.engine.xml.JRXmlLoader;
 import org.bytedeco.opencv.global.opencv_core;
 import org.bytedeco.opencv.opencv_core.Mat;
 import org.bytedeco.opencv.opencv_videoio.VideoCapture;
+import org.jfree.chart.ChartPanel;
+import org.jfree.chart.axis.NumberAxis;
+import org.jfree.data.category.DefaultCategoryDataset;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -238,5 +242,25 @@ class AppLogicTest {
             assertEquals(8, flipped.rows());
             assertFalse(capture.isOpened());
         }
+    }
+
+    @Test
+    void analyticsChartsUseNonNegativeIntegerAxesAndCompactWidth() {
+        DefaultCategoryDataset zeroBooks = new DefaultCategoryDataset();
+        zeroBooks.addValue(0, "Dipinjam", "Filosofi Teras");
+        zeroBooks.addValue(0, "Dipinjam", "Bumi Manusia");
+
+        ChartPanel barPanel = ReportsPanel.ChartUtils.createTopBooksBarChart(zeroBooks, "5 Buku Terlaris");
+        assertTrue(barPanel.getPreferredSize().width <= 450);
+        NumberAxis barAxis = (NumberAxis) barPanel.getChart().getCategoryPlot().getRangeAxis();
+        assertEquals(0.0, barAxis.getLowerBound(), 0.0001);
+        assertEquals(5.0, barAxis.getUpperBound(), 0.0001);
+
+        DefaultCategoryDataset emptyLine = new DefaultCategoryDataset();
+        ChartPanel linePanel = ReportsPanel.ChartUtils.createCirculationLineChart(emptyLine, "Tren Sirkulasi");
+        assertTrue(linePanel.getPreferredSize().width <= 450);
+        NumberAxis lineAxis = (NumberAxis) linePanel.getChart().getCategoryPlot().getRangeAxis();
+        assertEquals(0.0, lineAxis.getLowerBound(), 0.0001);
+        assertEquals(5.0, lineAxis.getUpperBound(), 0.0001);
     }
 }
