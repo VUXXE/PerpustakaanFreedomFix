@@ -17,6 +17,7 @@
     <parameter name="month_label" class="java.lang.String">
         <defaultValueExpression><![CDATA["Januari 2026"]]></defaultValueExpression>
     </parameter>
+    <parameter name="chartImage" class="java.awt.Image"/>
 
     <queryString>
         <![CDATA[
@@ -168,25 +169,10 @@
                 <textFieldExpression><![CDATA["Total Kunjungan Bulan Ini: " + ($F{grand_total} == null ? 0 : $F{grand_total}) + " orang (100.00%)"]]></textFieldExpression>
             </textField>
 
-            <pieChart>
-                <chart evaluationTime="Report">
-                    <reportElement x="20" y="42" width="515" height="210"/>
-                    <chartTitle>
-                        <titleExpression><![CDATA["Grafik Persentase Latar Belakang Pengunjung (" + $P{month_label} + ")"]]></titleExpression>
-                    </chartTitle>
-                    <chartSubtitle/>
-                    <chartLegend position="Right"/>
-                </chart>
-                <pieDataset>
-                    <keyExpression><![CDATA[$F{visitor_category}]]></keyExpression>
-                    <valueExpression><![CDATA[$F{total_visits}]]></valueExpression>
-                    <labelExpression><![CDATA[$F{visitor_category} + " (" + String.format("%.1f%%", $F{percentage}) + ")"]]></labelExpression>
-                </pieDataset>
-                <piePlot isShowLabels="true">
-                    <plot/>
-                    <itemLabel/>
-                </piePlot>
-            </pieChart>
+            <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
+                <reportElement x="20" y="42" width="515" height="210"/>
+                <imageExpression><![CDATA[$P{chartImage}]]></imageExpression>
+            </image>
 
             <textField>
                 <reportElement x="355" y="262" width="200" height="20"/>
