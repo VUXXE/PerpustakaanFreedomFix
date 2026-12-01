@@ -1,10 +1,8 @@
 package com.kelompok1;
 
-import com.kelompok1.model.Fine;
 import com.kelompok1.model.RoomBooking;
 import com.kelompok1.model.User;
 import com.kelompok1.service.RoomBookingService;
-import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
 import com.kelompok1.ui.CameraQrScanner;
@@ -36,31 +34,6 @@ class AppLogicTest {
         assertFalse(UserService.verifyPassword("wrong-password", hash));
         assertFalse(UserService.verifyPassword("admin123", null));
         assertFalse(UserService.verifyPassword(null, hash));
-    }
-
-    @Test
-    void fineModelDefaultsToOverdueType() {
-        Fine fine = new Fine();
-        assertEquals("Overdue", fine.getFineType());
-        fine.setFineType("Lost");
-        assertEquals("Lost", fine.getFineType());
-    }
-
-    @Test
-    void transactionValidationRejectsInvalidInputsBeforeDbCall() {
-        TransactionService txService = new TransactionService();
-
-        TransactionService.IssueResult issueRes = txService.issueBookChecked(1, 1, 0);
-        assertFalse(issueRes.success);
-        assertEquals(-1, issueRes.transactionId);
-        assertNotNull(issueRes.message);
-
-        TransactionService.RenewResult renewRes = txService.renewBook(1, 0);
-        assertFalse(renewRes.success);
-        assertNull(renewRes.newDueDate);
-        assertNotNull(renewRes.message);
-
-        assertFalse(txService.markBookAsLost(1, 1, -500.0));
     }
 
     @Test
@@ -103,12 +76,8 @@ class AppLogicTest {
         String[] reportTemplates = {
                 "/reports/books_report.jrxml",
                 "/reports/members_report.jrxml",
-                "/reports/transactions_report.jrxml",
-                "/reports/fines_report.jrxml",
                 "/reports/visitors_report.jrxml",
-                "/reports/room_bookings_report.jrxml",
-                "/reports/transaction_receipt.jrxml",
-                "/reports/fine_receipt.jrxml"
+                "/reports/room_bookings_report.jrxml"
         };
         for (String path : reportTemplates) {
             try (InputStream is = getClass().getResourceAsStream(path)) {

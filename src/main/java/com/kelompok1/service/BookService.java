@@ -156,27 +156,6 @@ public class BookService {
         return 0;
     }
 
-    public List<Book> getTopBooks(int limit) {
-        List<Book> books = new ArrayList<>();
-        String sql = "SELECT b.*, COUNT(t.book_id) as checkout_count " +
-                     "FROM books b " +
-                     "LEFT JOIN transactions t ON b.book_id = t.book_id " +
-                     "GROUP BY b.book_id " +
-                     "ORDER BY checkout_count DESC LIMIT ?";
-        try (Connection conn = DatabaseHelper.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, limit);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    books.add(mapResultSetToBook(rs));
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return books;
-    }
-
     /**
      * Parses a CSV file (supporting both comma and semicolon delimiters and header mapping)
      * into a list of Book objects.
@@ -356,11 +335,6 @@ public class BookService {
         book.setTotalCopies(rs.getInt("total_copies"));
         book.setAvailableCopies(rs.getInt("available_copies"));
         book.setCreatedAt(rs.getString("created_at"));
-        try {
-            book.setCheckoutCount(rs.getInt("checkout_count"));
-        } catch (SQLException e) {
-            book.setCheckoutCount(0);
-        }
         return book;
     }
 }

@@ -1,23 +1,14 @@
 package com.kelompok1.ui.panel;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.kelompok1.model.Book;
-import com.kelompok1.model.DailyStats;
 import com.kelompok1.report.ReportGenerator;
-import com.kelompok1.service.BookService;
-import com.kelompok1.service.TransactionService;
 import com.kelompok1.service.VisitService;
 import com.kelompok1.util.DesignSystem;
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.labels.StandardPieSectionLabelGenerator;
-import org.jfree.chart.plot.CategoryPlot;
 import org.jfree.chart.plot.PiePlot;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.renderer.category.BarRenderer;
-import org.jfree.chart.renderer.category.LineAndShapeRenderer;
-import org.jfree.data.category.DefaultCategoryDataset;
 import org.jfree.data.general.DefaultPieDataset;
 
 import javax.swing.*;
@@ -35,8 +26,6 @@ import java.util.Map;
  */
 public class ReportsPanel extends JPanel {
 
-    private final BookService bookService;
-    private final TransactionService transactionService;
     private final VisitService visitService;
     private JPanel analyticsContentPanel;
     private JTabbedPane tabbedPane;
@@ -47,8 +36,6 @@ public class ReportsPanel extends JPanel {
     };
 
     public ReportsPanel() {
-        this.bookService = new BookService();
-        this.transactionService = new TransactionService();
         this.visitService = new VisitService();
         setLayout(new BorderLayout());
         setBackground(UIManager.getColor("Panel.background"));
@@ -104,8 +91,6 @@ public class ReportsPanel extends JPanel {
         // Create Report Cards
         mainGrid.add(createBooksCard());
         mainGrid.add(createMembersCard());
-        mainGrid.add(createTransactionsCard());
-        mainGrid.add(createFinesCard());
         mainGrid.add(createVisitorsCard());
         mainGrid.add(createRoomBookingsCard());
 
@@ -117,7 +102,7 @@ public class ReportsPanel extends JPanel {
     }
 
     private JScrollPane createAnalyticsPanel() {
-        analyticsContentPanel = new JPanel(new GridLayout(0, 2, 20, 20));
+        analyticsContentPanel = new JPanel(new GridLayout(0, 1, 20, 20));
         analyticsContentPanel.setOpaque(false);
         analyticsContentPanel.setBorder(BorderFactory.createEmptyBorder(20, 0, 20, 0));
         
@@ -145,14 +130,10 @@ public class ReportsPanel extends JPanel {
         int currentYear = now.getYear();
 
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
-            List<DailyStats> stats;
-            List<Book> topBooks;
             Map<String, Integer> visitorBreakdown;
 
             @Override
             protected Void doInBackground() {
-                stats = transactionService.getCheckoutStats();
-                topBooks = bookService.getTopBooks(5);
                 visitorBreakdown = visitService.getMonthlyCategoryBreakdown(currentMonth, currentYear);
                 return null;
             }
@@ -161,44 +142,6 @@ public class ReportsPanel extends JPanel {
             protected void done() {
                 analyticsContentPanel.removeAll();
                 try {
-                    // Line Chart
-                    DefaultCategoryDataset lineDataset = new DefaultCategoryDataset();
-                    for (DailyStats s : stats) {
-                        lineDataset.addValue(s.borrowed, "Buku Dipinjam", s.date);
-                        lineDataset.addValue(s.returned, "Buku Dikembalikan", s.date);
-                    }
-                    ChartPanel lineChartPanel = ChartUtils.createCirculationLineChart(lineDataset, "Tren Sirkulasi 7 Hari Terakhir");
-
-                    JPanel lineCard = UIUtils.createCardPanel(new BorderLayout());
-                    lineCard.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-                    JLabel lblLineTitle = new JLabel("Tren Sirkulasi 7 Hari Terakhir");
-                    lblLineTitle.setFont(DesignSystem.displayFont(15f, Font.BOLD));
-                    lblLineTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 15, 0));
-                    lineCard.add(lblLineTitle, BorderLayout.NORTH);
-                    lineCard.add(lineChartPanel, BorderLayout.CENTER);
-                    analyticsContentPanel.add(lineCard);
-
-                    // Bar Chart
-                    DefaultCategoryDataset barDataset = new DefaultCategoryDataset();
-                    for (Book b : topBooks) {
-                        // Use a shorter title for the bar chart
-                        String shortTitle = b.getTitle();
-                        if (shortTitle.length() > 25) {
-                            shortTitle = shortTitle.substring(0, 25) + "...";
-                        }
-                        barDataset.addValue(b.getCheckoutCount(), "Dipinjam", shortTitle);
-                    }
-                    ChartPanel barChartPanel = ChartUtils.createTopBooksBarChart(barDataset, "5 Buku Terlaris");
-
-                    JPanel barCard = UIUtils.createCardPanel(new BorderLayout());
-                    barCard.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-                    JLabel lblBarTitle = new JLabel("5 Buku Paling Sering Dipinjam");
-                    lblBarTitle.setFont(DesignSystem.displayFont(15f, Font.BOLD));
-                    lblBarTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 15, 0));
-                    barCard.add(lblBarTitle, BorderLayout.NORTH);
-                    barCard.add(barChartPanel, BorderLayout.CENTER);
-                    analyticsContentPanel.add(barCard);
-
                     // Visitor Background Pie Chart (Monthly)
                     DefaultPieDataset<String> pieDataset = new DefaultPieDataset<>();
                     int totalVisits = 0;
@@ -389,147 +332,6 @@ public class ReportsPanel extends JPanel {
         return switch (idx) {
             case 1 -> "Active";
             case 2 -> "Suspended";
-            default -> "All";
-        };
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    //  TRANSACTIONS REPORT CARD
-    // ─────────────────────────────────────────────────────────────────────────
-    private JPanel createTransactionsCard() {
-        JPanel card = UIUtils.createCardPanel(new BorderLayout());
-        card.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
-        // Header
-        JPanel cardHeader = new JPanel(new BorderLayout());
-        cardHeader.setOpaque(false);
-        JLabel lblTitle = new JLabel("Laporan Transaksi Sirkulasi");
-        lblTitle.setFont(DesignSystem.displayFont(15f, Font.BOLD));
-        lblTitle.setForeground(DesignSystem.PRIMARY);
-        JLabel lblDesc = new JLabel("Catatan sirkulasi peminjaman, pengembalian, dan kehilangan.");
-        lblDesc.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
-        lblDesc.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-        cardHeader.add(lblTitle, BorderLayout.NORTH);
-        cardHeader.add(lblDesc, BorderLayout.SOUTH);
-        card.add(cardHeader, BorderLayout.NORTH);
-
-        // Form/Filter
-        JPanel filterPanel = new JPanel(new GridBagLayout());
-        filterPanel.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(8, 0, 8, 0);
-        gbc.weightx = 1.0;
-
-        JComboBox<String> comboTx = new JComboBox<>(new String[]{"Semua Transaksi", "Aktif (Dipinjam)", "Selesai (Dikembalikan)", "Buku Hilang"});
-        comboTx.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
-        UIUtils.addFormRow(filterPanel, gbc, "Status Transaksi:", comboTx, 0);
-        card.add(filterPanel, BorderLayout.CENTER);
-
-        // Actions Footer
-        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        actionPanel.setOpaque(false);
-        JButton btnPdf = new JButton("Unduh PDF");
-        DesignSystem.applySecondaryButton(btnPdf);
-        JButton btnPrint = new JButton("Cetak Laporan");
-        DesignSystem.applyPrimaryButton(btnPrint);
-        actionPanel.add(btnPdf);
-        actionPanel.add(btnPrint);
-        card.add(actionPanel, BorderLayout.SOUTH);
-
-        // Action Listeners
-        btnPrint.addActionListener(e -> {
-            String filter = getTxFilterValue(comboTx.getSelectedIndex());
-            Map<String, Object> params = new HashMap<>();
-            params.put("status_filter", filter);
-            triggerReportViewer("/reports/transactions_report.jrxml", params);
-        });
-
-        btnPdf.addActionListener(e -> {
-            String filter = getTxFilterValue(comboTx.getSelectedIndex());
-            Map<String, Object> params = new HashMap<>();
-            params.put("status_filter", filter);
-            triggerPdfDownload("/reports/transactions_report.jrxml", "laporan_sirkulasi.pdf", params);
-        });
-
-        return card;
-    }
-
-    private String getTxFilterValue(int idx) {
-        return switch (idx) {
-            case 1 -> "Issued";
-            case 2 -> "Returned";
-            case 3 -> "Lost";
-            default -> "All";
-        };
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    //  FINES REPORT CARD
-    // ─────────────────────────────────────────────────────────────────────────
-    private JPanel createFinesCard() {
-        JPanel card = UIUtils.createCardPanel(new BorderLayout());
-        card.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
-        // Header
-        JPanel cardHeader = new JPanel(new BorderLayout());
-        cardHeader.setOpaque(false);
-        JLabel lblTitle = new JLabel("Laporan Keuangan Denda");
-        lblTitle.setFont(DesignSystem.displayFont(15f, Font.BOLD));
-        lblTitle.setForeground(DesignSystem.PRIMARY);
-        JLabel lblDesc = new JLabel("Rekapitulasi denda keterlambatan pengembalian buku.");
-        lblDesc.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
-        lblDesc.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-        cardHeader.add(lblTitle, BorderLayout.NORTH);
-        cardHeader.add(lblDesc, BorderLayout.SOUTH);
-        card.add(cardHeader, BorderLayout.NORTH);
-
-        // Form/Filter
-        JPanel filterPanel = new JPanel(new GridBagLayout());
-        filterPanel.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(8, 0, 8, 0);
-        gbc.weightx = 1.0;
-
-        JComboBox<String> comboFines = new JComboBox<>(new String[]{"Semua Denda", "Lunas", "Belum Lunas (Unpaid)"});
-        comboFines.putClientProperty(FlatClientProperties.STYLE, "arc: 8");
-        UIUtils.addFormRow(filterPanel, gbc, "Status Bayar:", comboFines, 0);
-        card.add(filterPanel, BorderLayout.CENTER);
-
-        // Actions Footer
-        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        actionPanel.setOpaque(false);
-        JButton btnPdf = new JButton("Unduh PDF");
-        DesignSystem.applySecondaryButton(btnPdf);
-        JButton btnPrint = new JButton("Cetak Laporan");
-        DesignSystem.applyPrimaryButton(btnPrint);
-        actionPanel.add(btnPdf);
-        actionPanel.add(btnPrint);
-        card.add(actionPanel, BorderLayout.SOUTH);
-
-        // Action Listeners
-        btnPrint.addActionListener(e -> {
-            String filter = getFinesFilterValue(comboFines.getSelectedIndex());
-            Map<String, Object> params = new HashMap<>();
-            params.put("status_filter", filter);
-            triggerReportViewer("/reports/fines_report.jrxml", params);
-        });
-
-        btnPdf.addActionListener(e -> {
-            String filter = getFinesFilterValue(comboFines.getSelectedIndex());
-            Map<String, Object> params = new HashMap<>();
-            params.put("status_filter", filter);
-            triggerPdfDownload("/reports/fines_report.jrxml", "laporan_denda.pdf", params);
-        });
-
-        return card;
-    }
-
-    private String getFinesFilterValue(int idx) {
-        return switch (idx) {
-            case 1 -> "Paid";
-            case 2 -> "Unpaid";
             default -> "All";
         };
     }
@@ -778,64 +580,6 @@ public class ReportsPanel extends JPanel {
     }
 
     private static class ChartUtils {
-        public static ChartPanel createTopBooksBarChart(DefaultCategoryDataset dataset, String title) {
-            JFreeChart chart = ChartFactory.createBarChart(
-                    "",
-                    "Buku",
-                    "Jumlah Peminjaman",
-                    dataset,
-                    PlotOrientation.HORIZONTAL,
-                    false,
-                    true,
-                    false
-            );
-            applyModernTheme(chart);
-
-            CategoryPlot plot = chart.getCategoryPlot();
-            BarRenderer renderer = (BarRenderer) plot.getRenderer();
-            renderer.setSeriesPaint(0, DesignSystem.PRIMARY);
-            renderer.setShadowVisible(false);
-            renderer.setBarPainter(new org.jfree.chart.renderer.category.StandardBarPainter());
-            renderer.setMaximumBarWidth(0.5);
-
-            ChartPanel chartPanel = new ChartPanel(chart);
-            chartPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-            chartPanel.setBackground(DesignSystem.SURFACE);
-            chartPanel.setOpaque(false);
-            return chartPanel;
-        }
-
-        public static ChartPanel createCirculationLineChart(DefaultCategoryDataset dataset, String title) {
-            JFreeChart chart = ChartFactory.createLineChart(
-                    "",
-                    "Tanggal",
-                    "Jumlah",
-                    dataset,
-                    PlotOrientation.VERTICAL,
-                    true,
-                    true,
-                    false
-            );
-            applyModernTheme(chart);
-
-            CategoryPlot plot = chart.getCategoryPlot();
-            LineAndShapeRenderer renderer = (LineAndShapeRenderer) plot.getRenderer();
-            
-            renderer.setSeriesPaint(0, DesignSystem.PRIMARY);
-            renderer.setSeriesStroke(0, new BasicStroke(2.5f));
-            renderer.setSeriesShapesVisible(0, true);
-            
-            renderer.setSeriesPaint(1, DesignSystem.TERTIARY);
-            renderer.setSeriesStroke(1, new BasicStroke(2.5f));
-            renderer.setSeriesShapesVisible(1, true);
-
-            ChartPanel chartPanel = new ChartPanel(chart);
-            chartPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-            chartPanel.setBackground(DesignSystem.SURFACE);
-            chartPanel.setOpaque(false);
-            return chartPanel;
-        }
-
         public static ChartPanel createVisitorPieChart(DefaultPieDataset<String> dataset) {
             JFreeChart chart = ChartFactory.createPieChart("", dataset, true, true, false);
             chart.setBackgroundPaint(DesignSystem.SURFACE);
@@ -872,41 +616,6 @@ public class ReportsPanel extends JPanel {
             chartPanel.setBackground(DesignSystem.SURFACE);
             chartPanel.setOpaque(false);
             return chartPanel;
-        }
-
-        private static void applyModernTheme(JFreeChart chart) {
-            chart.setBackgroundPaint(DesignSystem.SURFACE);
-            
-            CategoryPlot plot = chart.getCategoryPlot();
-            plot.setBackgroundPaint(DesignSystem.SURFACE);
-            plot.setOutlineVisible(false);
-            
-            plot.setDomainGridlinesVisible(true);
-            plot.setDomainGridlinePaint(DesignSystem.OUTLINE_VARIANT);
-            plot.setRangeGridlinesVisible(true);
-            plot.setRangeGridlinePaint(DesignSystem.OUTLINE_VARIANT);
-
-            Font axisFont = DesignSystem.bodyFont(11f, Font.PLAIN);
-            Color axisColor = DesignSystem.ON_SURFACE_VARIANT;
-
-            plot.getDomainAxis().setTickLabelFont(axisFont);
-            plot.getDomainAxis().setTickLabelPaint(axisColor);
-            plot.getDomainAxis().setLabelFont(axisFont);
-            plot.getDomainAxis().setLabelPaint(axisColor);
-            plot.getDomainAxis().setAxisLinePaint(DesignSystem.OUTLINE_VARIANT);
-
-            plot.getRangeAxis().setTickLabelFont(axisFont);
-            plot.getRangeAxis().setTickLabelPaint(axisColor);
-            plot.getRangeAxis().setLabelFont(axisFont);
-            plot.getRangeAxis().setLabelPaint(axisColor);
-            plot.getRangeAxis().setAxisLinePaint(DesignSystem.OUTLINE_VARIANT);
-
-            if (chart.getLegend() != null) {
-                chart.getLegend().setBackgroundPaint(DesignSystem.SURFACE);
-                chart.getLegend().setItemFont(axisFont);
-                chart.getLegend().setItemPaint(DesignSystem.ON_SURFACE);
-                chart.getLegend().setBorder(0, 0, 0, 0);
-            }
         }
     }
 }
