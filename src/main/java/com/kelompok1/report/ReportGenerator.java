@@ -1,15 +1,26 @@
 package com.kelompok1.report;
 
 import com.kelompok1.config.DatabaseHelper;
+import com.kelompok1.service.VisitService;
 import com.kelompok1.util.DesignSystem;
 import net.sf.jasperreports.engine.*;
 import net.sf.jasperreports.engine.design.JRDesignQuery;
 import net.sf.jasperreports.engine.design.JasperDesign;
 import net.sf.jasperreports.engine.xml.JRXmlLoader;
+import org.jfree.chart.ChartFactory;
+import org.jfree.chart.JFreeChart;
+import org.jfree.chart.labels.StandardPieSectionLabelGenerator;
+import org.jfree.chart.plot.PiePlot;
+import org.jfree.data.general.DefaultPieDataset;
 
 import javax.swing.JOptionPane;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Image;
 import java.io.InputStream;
 import java.sql.Connection;
+import java.text.DecimalFormat;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -41,6 +52,73 @@ public class ReportGenerator {
     }
 
     /**
+     * Renders the visitor breakdown pie chart using JFreeChart 1.5.4 directly so JasperReports 6.21.2
+     * does not invoke its legacy DefaultChartTheme (which targets JFreeChart 1.0.x).
+     */
+    private static void attachVisitorChartIfNeeded(String jrxmlPath, Map<String, Object> parameters) {
+        if (jrxmlPath == null || !jrxmlPath.contains("visitors_report") || parameters.containsKey("chartImage")) {
+            return;
+        }
+        LocalDate now = LocalDate.now();
+        int month = parameters.get("report_month") instanceof Number
+                ? ((Number) parameters.get("report_month")).intValue() : now.getMonthValue();
+        int year = parameters.get("report_year") instanceof Number
+                ? ((Number) parameters.get("report_year")).intValue() : now.getYear();
+        String monthLabel = parameters.get("month_label") != null
+                ? parameters.get("month_label").toString() : (month + " " + year);
+
+        Map<String, Integer> breakdown = new VisitService().getMonthlyCategoryBreakdown(month, year);
+        DefaultPieDataset<String> dataset = new DefaultPieDataset<>();
+        for (Map.Entry<String, Integer> entry : breakdown.entrySet()) {
+            if (entry.getValue() > 0) {
+                dataset.setValue(entry.getKey(), entry.getValue());
+            }
+        }
+
+        JFreeChart chart = ChartFactory.createPieChart(
+                "Grafik Persentase Latar Belakang Pengunjung (" + monthLabel + ")",
+                dataset, true, false, false
+        );
+        chart.setBackgroundPaint(Color.WHITE);
+        if (chart.getTitle() != null) {
+            chart.getTitle().setFont(DesignSystem.displayFont(16f, Font.BOLD));
+            chart.getTitle().setPaint(DesignSystem.ON_SURFACE);
+        }
+
+        @SuppressWarnings("unchecked")
+        PiePlot<String> plot = (PiePlot<String>) chart.getPlot();
+        plot.setBackgroundPaint(Color.WHITE);
+        plot.setOutlineVisible(false);
+        plot.setShadowPaint(null);
+        plot.setLabelFont(DesignSystem.bodyFont(13f, Font.PLAIN));
+        plot.setLabelPaint(DesignSystem.ON_SURFACE);
+        plot.setLabelBackgroundPaint(Color.WHITE);
+        plot.setLabelOutlinePaint(DesignSystem.OUTLINE_VARIANT);
+        plot.setLabelGenerator(new StandardPieSectionLabelGenerator(
+                "{0}: {1} ({2})", new DecimalFormat("0"), new DecimalFormat("0.0%")
+        ));
+        plot.setNoDataMessage("Belum ada data kunjungan pada bulan ini.");
+        plot.setNoDataMessageFont(DesignSystem.bodyFont(14f, Font.ITALIC));
+        plot.setNoDataMessagePaint(DesignSystem.ON_SURFACE_VARIANT);
+
+        plot.setSectionPaint("Mahasiswa", DesignSystem.PRIMARY);
+        plot.setSectionPaint("Peneliti", DesignSystem.TERTIARY);
+        plot.setSectionPaint("Wartawan", new Color(0x006619));
+        plot.setSectionPaint("Akademisi", new Color(0xb45309));
+        plot.setSectionPaint("Umum", DesignSystem.SECONDARY);
+
+        if (chart.getLegend() != null) {
+            chart.getLegend().setBackgroundPaint(Color.WHITE);
+            chart.getLegend().setItemFont(DesignSystem.bodyFont(13f, Font.PLAIN));
+            chart.getLegend().setItemPaint(DesignSystem.ON_SURFACE);
+            chart.getLegend().setBorder(0, 0, 0, 0);
+        }
+
+        Image chartImg = chart.createBufferedImage(1030, 420);
+        parameters.put("chartImage", chartImg);
+    }
+
+    /**
      * Helper to generate a report from a JRXML file and export to PDF.
      * Returns true if successful, false otherwise.
      */
@@ -52,6 +130,7 @@ public class ReportGenerator {
                 parameters = new java.util.HashMap<>();
             }
             parameters.put("logoPath", resolveLogoPath());
+            attachVisitorChartIfNeeded(jrxmlPath, parameters);
 
             // 1. Load the design
             InputStream is = ReportGenerator.class.getResourceAsStream(jrxmlPath);
@@ -89,6 +168,7 @@ public class ReportGenerator {
                 parameters = new java.util.HashMap<>();
             }
             parameters.put("logoPath", resolveLogoPath());
+            attachVisitorChartIfNeeded(jrxmlPath, parameters);
 
             // 1. Load the design
             InputStream is = ReportGenerator.class.getResourceAsStream(jrxmlPath);
