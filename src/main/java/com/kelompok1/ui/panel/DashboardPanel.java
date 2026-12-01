@@ -1,37 +1,36 @@
 package com.kelompok1.ui.panel;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.kelompok1.model.DailyStats;
-import com.kelompok1.model.Book;
-import com.kelompok1.model.Transaction;
+import com.kelompok1.model.RoomBooking;
+import com.kelompok1.model.Visit;
 import com.kelompok1.service.BookService;
-import com.kelompok1.service.FineService;
-import com.kelompok1.service.TransactionService;
+import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.UserService;
+import com.kelompok1.service.VisitService;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 public class DashboardPanel extends JPanel {
 
     private final BookService bookService;
-    private final TransactionService transactionService;
     private final UserService userService;
-    private final FineService fineService;
+    private final VisitService visitService;
+    private final RoomBookingService roomBookingService;
 
-    private JPanel circulationGrid;
-    private JPanel generalGrid;
-    private javax.swing.table.DefaultTableModel overdueModel;
-    private javax.swing.table.DefaultTableModel recentModel;
+    private JPanel kpiGrid;
+    private DefaultTableModel visitsModel;
+    private DefaultTableModel bookingsModel;
 
     public DashboardPanel() {
         this.bookService = new BookService();
-        this.transactionService = new TransactionService();
         this.userService = new UserService();
-        this.fineService = new FineService();
+        this.visitService = new VisitService();
+        this.roomBookingService = new RoomBookingService();
 
         setLayout(new BorderLayout());
         setBackground(UIManager.getColor("Panel.background"));
@@ -45,55 +44,33 @@ public class DashboardPanel extends JPanel {
         dashPanel.setBackground(UIManager.getColor("Panel.background"));
         dashPanel.setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
 
-        // 1. KPI Grids (Circulation and General data grouped separately with subtitles)
+        // 1. KPI Grid
         JPanel kpiWrapper = new JPanel();
         kpiWrapper.setLayout(new BoxLayout(kpiWrapper, BoxLayout.Y_AXIS));
         kpiWrapper.setOpaque(false);
         kpiWrapper.setAlignmentX(Component.LEFT_ALIGNMENT);
-        
-        // Section 1: Aktivitas Sirkulasi
-        JLabel lblCircTitle = new JLabel("AKTIVITAS SIRKULASI");
-        lblCircTitle.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
-        lblCircTitle.setForeground(DesignSystem.PRIMARY);
-        lblCircTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
-        lblCircTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        kpiWrapper.add(lblCircTitle);
-        
-        circulationGrid = new JPanel(new GridLayout(1, 4, 16, 16));
-        circulationGrid.setOpaque(false);
-        circulationGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
-        circulationGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
-        
-        JLabel loadCirc = new JLabel("Memuat sirkulasi...");
-        loadCirc.setFont(DesignSystem.bodyFont(12f, Font.ITALIC));
-        loadCirc.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-        circulationGrid.add(loadCirc);
-        kpiWrapper.add(circulationGrid);
-        
-        kpiWrapper.add(Box.createVerticalStrut(20));
-        
-        // Section 2: Data Koleksi & Anggota
-        JLabel lblGenTitle = new JLabel("KOLEKSI & ANGGOTA");
+
+        JLabel lblGenTitle = new JLabel("RINGKASAN PERPUSTAKAAN");
         lblGenTitle.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
-        lblGenTitle.setForeground(DesignSystem.TERTIARY);
+        lblGenTitle.setForeground(DesignSystem.PRIMARY);
         lblGenTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
         lblGenTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         kpiWrapper.add(lblGenTitle);
-        
-        generalGrid = new JPanel(new GridLayout(1, 4, 16, 16));
-        generalGrid.setOpaque(false);
-        generalGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
-        generalGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
-        
+
+        kpiGrid = new JPanel(new GridLayout(1, 4, 16, 16));
+        kpiGrid.setOpaque(false);
+        kpiGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
+        kpiGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         JLabel loadGen = new JLabel("Memuat data perpustakaan...");
         loadGen.setFont(DesignSystem.bodyFont(12f, Font.ITALIC));
         loadGen.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-        generalGrid.add(loadGen);
-        kpiWrapper.add(generalGrid);
-        
+        kpiGrid.add(loadGen);
+        kpiWrapper.add(kpiGrid);
+
         dashPanel.add(kpiWrapper);
         dashPanel.add(Box.createVerticalStrut(20));
- 
+
         // Mouse wheel listener to propagate scroll events from nested scrollable areas to the parent dashboard scroll pane
         java.awt.event.MouseWheelListener bubbleScroll = e -> {
             Component source = (Component) e.getSource();
@@ -107,75 +84,68 @@ public class DashboardPanel extends JPanel {
                     mainScroll = mainScroll.getParent();
                 }
                 if (mainScroll != null) {
-                    mainScroll.dispatchEvent(javax.swing.SwingUtilities.convertMouseEvent(source, e, mainScroll));
+                    mainScroll.dispatchEvent(SwingUtilities.convertMouseEvent(source, e, mainScroll));
                 }
             }
         };
 
-        // 2. Middle Section (Overdue Table only, stretched full width)
-        JPanel overdueCard = UIUtils.createCardPanel();
-        overdueCard.setLayout(new BorderLayout());
-        overdueCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        overdueCard.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
-        
-        JLabel lblOverdueTitle = new JLabel("Riwayat Keterlambatan");
-        lblOverdueTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +2");
-        lblOverdueTitle.setBorder(BorderFactory.createEmptyBorder(15, 4, 10, 4));
-        overdueCard.add(lblOverdueTitle, BorderLayout.NORTH);
-        
-        String[] colOverdue = {"ID Anggota", "Judul", "ISBN", "Tenggat Waktu", "Denda"};
-        overdueModel = new javax.swing.table.DefaultTableModel(new Object[][]{}, colOverdue) {
+        // 2. Middle Section (Recent Visits)
+        JPanel visitsCard = UIUtils.createCardPanel();
+        visitsCard.setLayout(new BorderLayout());
+        visitsCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        visitsCard.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
+
+        JLabel lblVisitsTitle = new JLabel("Kunjungan Terbaru");
+        lblVisitsTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +2");
+        lblVisitsTitle.setBorder(BorderFactory.createEmptyBorder(15, 4, 10, 4));
+        visitsCard.add(lblVisitsTitle, BorderLayout.NORTH);
+
+        String[] colVisits = {"Kode Anggota", "Nama Pengunjung", "Kategori", "Tanggal", "Waktu Masuk"};
+        visitsModel = new DefaultTableModel(new Object[][]{}, colVisits) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
-        JTable tblOverdue = UIUtils.createStyledTable(new Object[][]{}, colOverdue);
-        tblOverdue.setModel(overdueModel);
-        JScrollPane scrollOverdue = new JScrollPane(tblOverdue);
-        scrollOverdue.setBorder(BorderFactory.createEmptyBorder());
-        scrollOverdue.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
-        scrollOverdue.addMouseWheelListener(bubbleScroll);
-        tblOverdue.addMouseWheelListener(bubbleScroll);
-        overdueCard.add(scrollOverdue, BorderLayout.CENTER);
- 
-        overdueCard.setPreferredSize(new Dimension(getWidth(), 300));
-        overdueCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 350));
-        dashPanel.add(overdueCard);
+        JTable tblVisits = UIUtils.createStyledTable(new Object[][]{}, colVisits);
+        tblVisits.setModel(visitsModel);
+        JScrollPane scrollVisits = new JScrollPane(tblVisits);
+        scrollVisits.setBorder(BorderFactory.createEmptyBorder());
+        scrollVisits.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+        scrollVisits.addMouseWheelListener(bubbleScroll);
+        tblVisits.addMouseWheelListener(bubbleScroll);
+        visitsCard.add(scrollVisits, BorderLayout.CENTER);
+
+        visitsCard.setPreferredSize(new Dimension(getWidth(), 300));
+        visitsCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 350));
+        dashPanel.add(visitsCard);
         dashPanel.add(Box.createVerticalStrut(20));
- 
-        // 3. Bottom Section (Recent Checkouts, stretched full width)
-        JPanel recentCard = UIUtils.createCardPanel();
-        recentCard.setLayout(new BorderLayout());
-        recentCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        recentCard.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
-        
-        JPanel recentHeader = new JPanel(new BorderLayout());
-        recentHeader.setOpaque(false);
-        recentHeader.setBorder(BorderFactory.createEmptyBorder(15, 4, 10, 4));
-        JLabel lblRecentTitle = new JLabel("Peminjaman Terbaru");
-        lblRecentTitle.setFont(DesignSystem.displayFont(15f, Font.BOLD));
-        lblRecentTitle.setForeground(DesignSystem.ON_SURFACE);
-        JLabel lblViewAll = new JLabel("Lihat Semua");
-        lblViewAll.setFont(DesignSystem.bodyFont(13f, Font.BOLD));
-        lblViewAll.setForeground(DesignSystem.TERTIARY);
-        recentHeader.add(lblRecentTitle, BorderLayout.WEST);
-        recentHeader.add(lblViewAll, BorderLayout.EAST);
-        recentCard.add(recentHeader, BorderLayout.NORTH);
- 
-        String[] colRecent = {"ID", "ID Buku", "Judul", "Anggota", "Tgl Pinjam", "Tgl Kembali"};
-        recentModel = new javax.swing.table.DefaultTableModel(new Object[][]{}, colRecent) {
+
+        // 3. Bottom Section (Today's Discussion Room Bookings)
+        JPanel bookingsCard = UIUtils.createCardPanel();
+        bookingsCard.setLayout(new BorderLayout());
+        bookingsCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        bookingsCard.setBorder(BorderFactory.createEmptyBorder(0, 16, 16, 16));
+
+        JLabel lblBookingsTitle = new JLabel("Jadwal Ruang Diskusi Hari Ini");
+        lblBookingsTitle.setFont(DesignSystem.displayFont(15f, Font.BOLD));
+        lblBookingsTitle.setForeground(DesignSystem.ON_SURFACE);
+        lblBookingsTitle.setBorder(BorderFactory.createEmptyBorder(15, 4, 10, 4));
+        bookingsCard.add(lblBookingsTitle, BorderLayout.NORTH);
+
+        String[] colBookings = {"Kode Anggota", "Pemesan", "Waktu", "Peserta", "Status"};
+        bookingsModel = new DefaultTableModel(new Object[][]{}, colBookings) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
-        JTable tblRecent = UIUtils.createStyledTable(new Object[][]{}, colRecent);
-        tblRecent.setModel(recentModel);
-        JScrollPane scrollRecent = new JScrollPane(tblRecent);
-        scrollRecent.setBorder(BorderFactory.createEmptyBorder());
-        scrollRecent.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
-        scrollRecent.addMouseWheelListener(bubbleScroll);
-        tblRecent.addMouseWheelListener(bubbleScroll);
-        recentCard.add(scrollRecent, BorderLayout.CENTER);
- 
-        recentCard.setPreferredSize(new Dimension(getWidth(), 300));
-        recentCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 350));
-        dashPanel.add(recentCard);
+        JTable tblBookings = UIUtils.createStyledTable(new Object[][]{}, colBookings);
+        tblBookings.setModel(bookingsModel);
+        JScrollPane scrollBookings = new JScrollPane(tblBookings);
+        scrollBookings.setBorder(BorderFactory.createEmptyBorder());
+        scrollBookings.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+        scrollBookings.addMouseWheelListener(bubbleScroll);
+        tblBookings.addMouseWheelListener(bubbleScroll);
+        bookingsCard.add(scrollBookings, BorderLayout.CENTER);
+
+        bookingsCard.setPreferredSize(new Dimension(getWidth(), 300));
+        bookingsCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 350));
+        dashPanel.add(bookingsCard);
 
         JScrollPane mainScroll = new JScrollPane(dashPanel);
         mainScroll.setBorder(BorderFactory.createEmptyBorder());
@@ -188,18 +158,12 @@ public class DashboardPanel extends JPanel {
             @Override
             protected DashboardData doInBackground() {
                 DashboardData d = new DashboardData();
-                d.borrowed = transactionService.getCountByStatus("Issued");
-                d.returned = transactionService.getCountByStatus("Returned");
-                d.overdue = transactionService.getOverdueCount();
-                d.missing = transactionService.getLostCount();
                 d.totalBooks = bookService.getTotalBooksCount();
                 d.totalMembers = userService.getTotalMembersCount();
-                d.newMembers = userService.getNewMembersCount();
-                d.pendingFees = fineService.getTotalPendingFees();
-                d.overdueHistory = transactionService.getOverdueHistory(5);
-                d.recentCheckouts = transactionService.getRecentCheckouts(6);
-                d.topBooks = bookService.getTopBooks(3);
-                d.checkoutStats = transactionService.getCheckoutStats();
+                d.todayVisits = visitService.getTodayVisitsCount();
+                d.activeRoomBookingsToday = roomBookingService.getActiveBookingsTodayCount();
+                d.recentVisits = visitService.getVisits(null, "All", 1, 6);
+                d.todayBookings = roomBookingService.getActiveBookingsForDate(LocalDate.now());
                 return d;
             }
 
@@ -207,76 +171,56 @@ public class DashboardPanel extends JPanel {
             protected void done() {
                 try {
                     DashboardData d = get();
-                    
-                    // Populate Circulation Grid
-                    circulationGrid.removeAll();
-                    circulationGrid.add(UIUtils.createKPICard("Buku Dipinjam", String.valueOf(d.borrowed), "Aktif", true));
-                    circulationGrid.add(UIUtils.createKPICard("Buku Dikembalikan", String.valueOf(d.returned), "Selesai", true));
-                    circulationGrid.add(UIUtils.createKPICard("Buku Terlambat", String.valueOf(d.overdue), "Perlu Tindakan", false));
-                    circulationGrid.add(UIUtils.createKPICard("Buku Hilang", String.valueOf(d.missing), "Total Hilang", false));
-                    circulationGrid.revalidate();
-                    circulationGrid.repaint();
- 
-                    // Populate General Grid
-                    generalGrid.removeAll();
-                    generalGrid.add(UIUtils.createKPICard("Total Buku", String.valueOf(d.totalBooks), "Unit Koleksi", true));
-                    generalGrid.add(UIUtils.createKPICard("Total Anggota", String.valueOf(d.totalMembers), "Terdaftar", true));
-                    generalGrid.add(UIUtils.createKPICard("Anggota Baru", String.valueOf(d.newMembers), "Bulan Ini", true));
-                    generalGrid.add(UIUtils.createKPICard("Denda Belum Dibayar", String.format("Rp %,.0f", d.pendingFees), "Tagihan Aktif", false));
-                    generalGrid.revalidate();
-                    generalGrid.repaint();
- 
-                    // Populate Overdue Table
-                    overdueModel.setRowCount(0);
-                    for (Map<String, Object> row : d.overdueHistory) {
-                        overdueModel.addRow(new Object[]{
-                            row.get("memberId"), row.get("title"), row.get("isbn"),
-                            row.get("dueDate"), row.get("fine")
-                        });
-                    }
- 
-                    // Populate Recent Table
-                    recentModel.setRowCount(0);
-                    for (Transaction tx : d.recentCheckouts) {
-                        recentModel.addRow(new Object[]{
-                            "#" + tx.getUserId(), String.valueOf(tx.getBookId()),
-                            tx.getBookTitle(), tx.getMemberName(),
-                            tx.getIssueDate(), tx.getReturnDate() == null ? "-" : tx.getReturnDate()
-                        });
-                    }
- 
 
- 
+                    kpiGrid.removeAll();
+                    kpiGrid.add(UIUtils.createKPICard("Total Buku", String.valueOf(d.totalBooks), "Unit Koleksi", true));
+                    kpiGrid.add(UIUtils.createKPICard("Total Anggota", String.valueOf(d.totalMembers), "Terdaftar", true));
+                    kpiGrid.add(UIUtils.createKPICard("Kunjungan Hari Ini", String.valueOf(d.todayVisits), "Pengunjung", true));
+                    kpiGrid.add(UIUtils.createKPICard("Booking Ruang Aktif", String.valueOf(d.activeRoomBookingsToday), "Hari Ini", true));
+                    kpiGrid.revalidate();
+                    kpiGrid.repaint();
+
+                    visitsModel.setRowCount(0);
+                    for (Visit v : d.recentVisits) {
+                        visitsModel.addRow(new Object[]{
+                            v.getMemberCode() != null ? v.getMemberCode() : "-",
+                            v.getVisitorName(),
+                            v.getVisitorCategory(),
+                            v.getVisitDate(),
+                            v.getCheckInTime()
+                        });
+                    }
+
+                    bookingsModel.setRowCount(0);
+                    for (RoomBooking b : d.todayBookings) {
+                        bookingsModel.addRow(new Object[]{
+                            b.getMemberCode() != null ? b.getMemberCode() : "-",
+                            b.getBookerName(),
+                            b.getStartTime() + " - " + b.getEndTime(),
+                            b.getParticipantCount() + " orang",
+                            RoomBookingService.formatStatusIndo(b.getStatus())
+                        });
+                    }
+
                 } catch (Exception e) {
                     e.printStackTrace();
-                    circulationGrid.removeAll();
-                    circulationGrid.add(new JLabel("Gagal memuat sirkulasi."));
-                    circulationGrid.revalidate();
-                    circulationGrid.repaint();
-                    
-                    generalGrid.removeAll();
-                    generalGrid.add(new JLabel("Gagal memuat data."));
-                    generalGrid.revalidate();
-                    generalGrid.repaint();
+                    kpiGrid.removeAll();
+                    kpiGrid.add(new JLabel("Gagal memuat data."));
+                    kpiGrid.revalidate();
+                    kpiGrid.repaint();
                 }
             }
         };
         worker.execute();
     }
 
-    private class DashboardData {
-        int borrowed;
-        int returned;
-        int overdue;
-        int missing;
+    private static class DashboardData {
         int totalBooks;
         int totalMembers;
-        int newMembers;
-        double pendingFees;
-        List<DailyStats> checkoutStats;
-        List<Map<String, Object>> overdueHistory;
-        List<Transaction> recentCheckouts;
-        List<Book> topBooks;
+        int todayVisits;
+        int activeRoomBookingsToday;
+        List<Visit> recentVisits;
+        List<RoomBooking> todayBookings;
     }
 
     private class ScrollablePanel extends JPanel implements Scrollable {

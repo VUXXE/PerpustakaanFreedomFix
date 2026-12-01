@@ -2,7 +2,6 @@ package com.kelompok1;
 
 import com.formdev.flatlaf.FlatLightLaf;
 import com.kelompok1.config.DatabaseHelper;
-import com.kelompok1.service.FineService;
 import com.kelompok1.ui.LoginView;
 import com.kelompok1.util.DesignSystem;
 
@@ -33,7 +32,6 @@ public class PerpustakaanFreedom {
         while (true) {
             try {
                 DatabaseHelper.initializeDatabase();
-                new FineService().assessFines();
                 return true;
             } catch (Exception ex) {
                 ex.printStackTrace();
