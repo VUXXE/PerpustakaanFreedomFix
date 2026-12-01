@@ -5,12 +5,15 @@ import com.kelompok1.model.RoomBooking;
 import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
+import com.kelompok1.ui.CameraQrScanner;
 import com.kelompok1.ui.MemberAutocompleteHelper;
+import com.kelompok1.ui.QrCodeHelper;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -41,11 +44,17 @@ public class DiscussionRoomPanel extends JPanel {
     private JLabel lblRoomStatusDetail;
     private JTextField txtCheckInInput;
     private JButton btnQuickCheckIn;
+    private JButton btnToggleCamera;
+    private JPanel cameraPreviewPanel;
+    private volatile BufferedImage cameraFrame;
+    private boolean cameraStarting = false;
+    private final CameraQrScanner cameraScanner = new CameraQrScanner();
     private JLabel lblCheckInFeedback;
     private JComboBox<String> comboFilter;
     private JLabel lblTableTitle;
     private DefaultTableModel tableModel;
     private JTable bookingsTable;
+    private JButton btnShowPass;
     private JButton btnStartUse;
     private JButton btnComplete;
     private JButton btnCancel;
@@ -77,6 +86,11 @@ public class DiscussionRoomPanel extends JPanel {
         initPanel();
         loadBookings();
         refreshDayConflicts();
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED) != 0 && !isDisplayable()) {
+                stopCameraFeed();
+            }
+        });
     }
 
     private void initPanel() {
@@ -133,17 +147,63 @@ public class DiscussionRoomPanel extends JPanel {
 
         JPanel scanRow = new JPanel(new BorderLayout(10, 0));
         scanRow.setOpaque(false);
-        txtCheckInInput = UIUtils.createFormTextField("Scan QR / ketik Kode Anggota untuk Check-In hari ini (contoh: MEM-0001)");
+        txtCheckInInput = UIUtils.createFormTextField("Scan QR Tanda Reservasi (RSV-0001) atau Kode Anggota (MEM-0001)...");
         txtCheckInInput.addActionListener(e -> performQuickCheckIn());
+
+        JPanel scanButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        scanButtons.setOpaque(false);
+
+        btnToggleCamera = new JButton("Aktifkan Kamera QR");
+        DesignSystem.applySecondaryButton(btnToggleCamera);
+        btnToggleCamera.setPreferredSize(new Dimension(170, txtCheckInInput.getPreferredSize().height));
+        btnToggleCamera.addActionListener(e -> toggleCameraFeed());
 
         btnQuickCheckIn = new JButton("Check-In QR (Mulai Pakai)");
         DesignSystem.applyPrimaryButton(btnQuickCheckIn);
         btnQuickCheckIn.setPreferredSize(new Dimension(200, txtCheckInInput.getPreferredSize().height));
         btnQuickCheckIn.addActionListener(e -> performQuickCheckIn());
 
+        scanButtons.add(btnToggleCamera);
+        scanButtons.add(btnQuickCheckIn);
+
         scanRow.add(txtCheckInInput, BorderLayout.CENTER);
-        scanRow.add(btnQuickCheckIn, BorderLayout.EAST);
-        checkInCard.add(scanRow, BorderLayout.CENTER);
+        scanRow.add(scanButtons, BorderLayout.EAST);
+
+        cameraPreviewPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(0x18181B));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                BufferedImage frame = cameraFrame;
+                if (frame != null) {
+                    int w = getWidth();
+                    int h = getHeight();
+                    double scale = Math.min((double) w / frame.getWidth(), (double) h / frame.getHeight());
+                    int dw = (int) (frame.getWidth() * scale);
+                    int dh = (int) (frame.getHeight() * scale);
+                    g2.drawImage(frame, (w - dw) / 2, (h - dh) / 2, dw, dh, null);
+                } else {
+                    g2.setColor(Color.WHITE);
+                    g2.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+                    String msg = cameraStarting ? "Menghubungkan kamera..." : "Arahkan QR Tanda Reservasi / ID Card ke kamera";
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString(msg, (getWidth() - fm.stringWidth(msg)) / 2, getHeight() / 2);
+                }
+                g2.dispose();
+            }
+        };
+        cameraPreviewPanel.setOpaque(false);
+        cameraPreviewPanel.setPreferredSize(new Dimension(320, 170));
+        cameraPreviewPanel.setVisible(false);
+
+        JPanel scanCenter = new JPanel(new BorderLayout(0, 8));
+        scanCenter.setOpaque(false);
+        scanCenter.add(scanRow, BorderLayout.NORTH);
+        scanCenter.add(cameraPreviewPanel, BorderLayout.CENTER);
+        checkInCard.add(scanCenter, BorderLayout.CENTER);
 
         lblCheckInFeedback = new JLabel(" ");
         lblCheckInFeedback.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
@@ -171,6 +231,11 @@ public class DiscussionRoomPanel extends JPanel {
         DesignSystem.applySecondaryButton(btnRefresh);
         btnRefresh.addActionListener(e -> refreshAll());
 
+        btnShowPass = new JButton("Tanda Reservasi");
+        DesignSystem.applySecondaryButton(btnShowPass);
+        btnShowPass.setEnabled(false);
+        btnShowPass.addActionListener(e -> showSelectedReservationPass());
+
         btnStartUse = new JButton("Mulai Pakai");
         DesignSystem.applySecondaryButton(btnStartUse);
         btnStartUse.setEnabled(false);
@@ -189,6 +254,7 @@ public class DiscussionRoomPanel extends JPanel {
         rightControls.add(new JLabel("Filter:"));
         rightControls.add(comboFilter);
         rightControls.add(btnRefresh);
+        rightControls.add(btnShowPass);
         rightControls.add(btnStartUse);
         rightControls.add(btnComplete);
         rightControls.add(btnCancel);
@@ -210,9 +276,18 @@ public class DiscussionRoomPanel extends JPanel {
             int row = bookingsTable.getSelectedRow();
             boolean valid = row >= 0 && row < currentBookings.size();
             String st = valid ? currentBookings.get(row).getStatus() : "";
+            btnShowPass.setEnabled(valid);
             btnStartUse.setEnabled(valid && "Booked".equalsIgnoreCase(st));
             btnComplete.setEnabled(valid && ("Booked".equalsIgnoreCase(st) || "In Use".equalsIgnoreCase(st)));
             btnCancel.setEnabled(valid && ("Booked".equalsIgnoreCase(st) || "In Use".equalsIgnoreCase(st)));
+        });
+        bookingsTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && bookingsTable.getSelectedRow() >= 0) {
+                    showSelectedReservationPass();
+                }
+            }
         });
 
         JScrollPane scroll = new JScrollPane(bookingsTable);
@@ -405,6 +480,69 @@ public class DiscussionRoomPanel extends JPanel {
         lbl.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
         lbl.setForeground(DesignSystem.ON_SURFACE_VARIANT);
         return lbl;
+    }
+
+    private void showSelectedReservationPass() {
+        int row = bookingsTable.getSelectedRow();
+        if (row < 0 || row >= currentBookings.size()) {
+            return;
+        }
+        QrCodeHelper.showReservationPassDialog(this, currentBookings.get(row));
+    }
+
+    private void toggleCameraFeed() {
+        if (cameraScanner.isRunning() || cameraStarting) {
+            stopCameraFeed();
+        } else {
+            startCameraFeed();
+        }
+    }
+
+    private void startCameraFeed() {
+        if (cameraScanner.isRunning() || cameraStarting) {
+            return;
+        }
+        cameraStarting = true;
+        btnToggleCamera.setText("Matikan Kamera QR");
+        cameraPreviewPanel.setVisible(true);
+        cameraPreviewPanel.revalidate();
+        cameraPreviewPanel.repaint();
+
+        cameraScanner.start(
+                frame -> {
+                    cameraStarting = false;
+                    cameraFrame = frame;
+                    cameraPreviewPanel.repaint();
+                },
+                decodedText -> {
+                    txtCheckInInput.setText(decodedText);
+                    performQuickCheckIn();
+                },
+                errorMessage -> {
+                    cameraStarting = false;
+                    cameraFrame = null;
+                    btnToggleCamera.setText("Aktifkan Kamera QR");
+                    cameraPreviewPanel.setVisible(false);
+                    cameraPreviewPanel.revalidate();
+                    cameraPreviewPanel.repaint();
+                    lblCheckInFeedback.setForeground(DesignSystem.ERROR);
+                    lblCheckInFeedback.setText("✕ " + errorMessage);
+                }
+        );
+    }
+
+    private void stopCameraFeed() {
+        cameraStarting = false;
+        cameraScanner.stop();
+        cameraFrame = null;
+        if (btnToggleCamera != null) {
+            btnToggleCamera.setText("Aktifkan Kamera QR");
+        }
+        if (cameraPreviewPanel != null) {
+            cameraPreviewPanel.setVisible(false);
+            cameraPreviewPanel.revalidate();
+            cameraPreviewPanel.repaint();
+        }
     }
 
     private void performQuickCheckIn() {
@@ -617,6 +755,7 @@ public class DiscussionRoomPanel extends JPanel {
     public void loadBookings() {
         lblTableTitle.setText("Jadwal Ruang Diskusi (Memuat...)");
         tableModel.setRowCount(0);
+        btnShowPass.setEnabled(false);
         btnStartUse.setEnabled(false);
         btnComplete.setEnabled(false);
         btnCancel.setEnabled(false);

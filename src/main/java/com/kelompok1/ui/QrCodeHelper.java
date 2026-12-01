@@ -8,7 +8,9 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import com.kelompok1.model.RoomBooking;
 import com.kelompok1.model.User;
+import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.util.DesignSystem;
 
 import javax.imageio.ImageIO;
@@ -288,6 +290,211 @@ public final class QrCodeHelper {
         JButton btnSavePng = new JButton("Simpan ID Card (PNG)");
         DesignSystem.applyPrimaryButton(btnSavePng);
         btnSavePng.addActionListener(e -> saveIdCardAsPng(dialog, user, cardImage));
+
+        JButton btnClose = new JButton("Tutup");
+        DesignSystem.applySecondaryButton(btnClose);
+        btnClose.addActionListener(e -> dialog.dispose());
+
+        actions.add(btnSavePng);
+        actions.add(btnClose);
+
+        root.add(cardLabel);
+        root.add(Box.createVerticalStrut(18));
+        root.add(actions);
+
+        dialog.setContentPane(root);
+        dialog.pack();
+        dialog.setLocationRelativeTo(owner);
+        dialog.setVisible(true);
+    }
+
+    /**
+     * Renders a high-resolution Discussion Room Reservation Pass ("Tanda Reservasi") with scannable QR code.
+     */
+    public static BufferedImage generateReservationCardImage(RoomBooking booking) throws WriterException {
+        if (booking == null || booking.getBookingId() <= 0) {
+            throw new IllegalArgumentException("Booking ID must be positive");
+        }
+
+        String rsvCode = RoomBookingService.formatReservationCode(booking.getBookingId());
+        String bookerName = booking.getBookerName() != null && !booking.getBookerName().isBlank()
+                ? booking.getBookerName().trim()
+                : (booking.getMemberCode() != null && !booking.getMemberCode().isBlank() ? booking.getMemberCode().trim() : "Anggota");
+        String memberCode = booking.getMemberCode() != null && !booking.getMemberCode().isBlank()
+                ? booking.getMemberCode().trim() : "-";
+        String dateText = booking.getBookingDate() != null ? booking.getBookingDate() : "-";
+        String timeText = (booking.getStartTime() != null ? booking.getStartTime() : "--:--")
+                + " - " + (booking.getEndTime() != null ? booking.getEndTime() : "--:--");
+        String participantsText = booking.getParticipantCount() + " orang";
+        String purposeText = booking.getPurpose() != null && !booking.getPurpose().isBlank()
+                ? booking.getPurpose().trim() : "-";
+        String statusText = RoomBookingService.formatStatusIndo(booking.getStatus());
+
+        BufferedImage qr = generateQrImage(rsvCode, 200);
+        BufferedImage card = new BufferedImage(ID_CARD_WIDTH, ID_CARD_HEIGHT, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = card.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        RoundRectangle2D cardShape = new RoundRectangle2D.Double(0, 0, ID_CARD_WIDTH, ID_CARD_HEIGHT, 24, 24);
+        g2.setClip(cardShape);
+        g2.setColor(Color.WHITE);
+        g2.fillRect(0, 0, ID_CARD_WIDTH, ID_CARD_HEIGHT);
+
+        int headerH = 76;
+        g2.setColor(DesignSystem.PRIMARY);
+        g2.fillRect(0, 0, ID_CARD_WIDTH, headerH);
+
+        int textStartX = 36;
+        try {
+            URL logoUrl = QrCodeHelper.class.getResource("/images/LOGO2.png");
+            BufferedImage logo = logoUrl != null ? ImageIO.read(logoUrl) : null;
+            if (logo != null) {
+                int lh = 36;
+                int lw = (logo.getWidth() * lh) / logo.getHeight();
+                g2.drawImage(logo, 36, (headerH - lh) / 2, lw, lh, null);
+                textStartX = 36 + lw + 12;
+            }
+        } catch (Exception ignored) {}
+
+        g2.setColor(Color.WHITE);
+        g2.setFont(DesignSystem.displayFont(17f, Font.BOLD));
+        g2.drawString("PERPUSTAKAAN FREEDOM", textStartX, 44);
+
+        g2.setColor(new Color(255, 255, 255, 210));
+        g2.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+        String cardType = "TANDA RESERVASI";
+        int cardTypeW = g2.getFontMetrics().stringWidth(cardType);
+        g2.drawString(cardType, ID_CARD_WIDTH - cardTypeW - 36, 43);
+
+        int bodyX = 36;
+        int bodyY = headerH + 42;
+
+        g2.setColor(DesignSystem.ON_SURFACE);
+        g2.setFont(DesignSystem.displayFont(22f, Font.BOLD));
+        g2.drawString(ellipsize(bookerName, g2.getFontMetrics(), 370), bodyX, bodyY);
+
+        g2.setColor(DesignSystem.PRIMARY);
+        g2.setFont(DesignSystem.bodyFont(14.5f, Font.BOLD));
+        g2.drawString(rsvCode + "  •  " + memberCode, bodyX, bodyY + 26);
+
+        int divY = bodyY + 46;
+        g2.setColor(DesignSystem.OUTLINE_VARIANT);
+        g2.drawLine(bodyX, divY, 410, divY);
+
+        drawDetailRow(g2, "Tanggal", dateText, bodyX, divY + 28);
+        drawDetailRow(g2, "Waktu", timeText, bodyX, divY + 56);
+        drawDetailRow(g2, "Peserta", participantsText, bodyX, divY + 84);
+        drawDetailRow(g2, "Keperluan", ellipsize(purposeText, g2.getFontMetrics(), 275), bodyX, divY + 112);
+        drawDetailRow(g2, "Status", statusText, bodyX, divY + 140);
+
+        g2.setColor(DesignSystem.ON_SURFACE_VARIANT);
+        g2.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
+        g2.drawString("Ruang Diskusi • Tunjukkan saat check-in", bodyX, ID_CARD_HEIGHT - 26);
+
+        int qrSize = qr.getWidth();
+        int pad = 12;
+        int frameSize = qrSize + pad * 2;
+        int qrBoxX = ID_CARD_WIDTH - frameSize - 36;
+        int qrBoxY = headerH + (ID_CARD_HEIGHT - headerH - frameSize - 24) / 2;
+
+        g2.setColor(Color.WHITE);
+        g2.fillRoundRect(qrBoxX, qrBoxY, frameSize, frameSize, 14, 14);
+        g2.setColor(DesignSystem.OUTLINE_VARIANT);
+        g2.setStroke(new BasicStroke(1f));
+        g2.drawRoundRect(qrBoxX, qrBoxY, frameSize, frameSize, 14, 14);
+        g2.drawImage(qr, qrBoxX + pad, qrBoxY + pad, null);
+
+        g2.setColor(DesignSystem.ON_SURFACE_VARIANT);
+        g2.setFont(DesignSystem.bodyFont(11f, Font.PLAIN));
+        String scanCap = "Scan untuk Check-in";
+        FontMetrics capFm = g2.getFontMetrics();
+        g2.drawString(scanCap, qrBoxX + (frameSize - capFm.stringWidth(scanCap)) / 2, qrBoxY + frameSize + 20);
+
+        g2.setClip(null);
+        g2.setColor(DesignSystem.OUTLINE_VARIANT);
+        g2.setStroke(new BasicStroke(1.2f));
+        g2.drawRoundRect(0, 0, ID_CARD_WIDTH - 1, ID_CARD_HEIGHT - 1, 24, 24);
+
+        g2.dispose();
+        return card;
+    }
+
+    public static void saveReservationCardAsPng(Component parent, RoomBooking booking, BufferedImage cardImage) {
+        if (cardImage == null) {
+            return;
+        }
+        String rsvCode = booking != null ? RoomBookingService.formatReservationCode(booking.getBookingId()) : "reservasi";
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Simpan Tanda Reservasi");
+        chooser.setSelectedFile(new File(rsvCode + "-tanda-reservasi.png"));
+        chooser.setFileFilter(new FileNameExtensionFilter("PNG Image (*.png)", "png"));
+        if (chooser.showSaveDialog(parent) == JFileChooser.APPROVE_OPTION) {
+            File target = chooser.getSelectedFile();
+            if (!target.getName().toLowerCase().endsWith(".png")) {
+                target = new File(target.getParentFile(), target.getName() + ".png");
+            }
+            try {
+                ImageIO.write(cardImage, "PNG", target);
+                JOptionPane.showMessageDialog(parent,
+                        "Tanda Reservasi tersimpan di:\n" + target.getAbsolutePath(),
+                        "Berhasil",
+                        JOptionPane.INFORMATION_MESSAGE);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(parent,
+                        "Gagal menyimpan PNG: " + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    public static void showReservationPassDialog(Component parent, RoomBooking booking) {
+        if (booking == null || booking.getBookingId() <= 0) {
+            JOptionPane.showMessageDialog(parent,
+                    "Data reservasi tidak valid.",
+                    "Tanda Reservasi",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        final BufferedImage cardImage;
+        try {
+            cardImage = generateReservationCardImage(booking);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(parent,
+                    "Gagal membuat Tanda Reservasi: " + ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        String rsvCode = RoomBookingService.formatReservationCode(booking.getBookingId());
+        Window owner = parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
+        JDialog dialog = new JDialog(owner, "Tanda Reservasi - " + rsvCode, Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setResizable(false);
+        dialog.getRootPane().registerKeyboardAction(
+                e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
+
+        JPanel root = new JPanel();
+        root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
+        root.setBackground(DesignSystem.SURFACE);
+        root.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+
+        JLabel cardLabel = new JLabel(createScaledIdCardIcon(cardImage, 600));
+        cardLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        actions.setOpaque(false);
+        actions.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JButton btnSavePng = new JButton("Simpan Tanda Reservasi (PNG)");
+        DesignSystem.applyPrimaryButton(btnSavePng);
+        btnSavePng.addActionListener(e -> saveReservationCardAsPng(dialog, booking, cardImage));
 
         JButton btnClose = new JButton("Tutup");
         DesignSystem.applySecondaryButton(btnClose);

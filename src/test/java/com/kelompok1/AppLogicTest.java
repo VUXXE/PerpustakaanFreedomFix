@@ -193,6 +193,32 @@ class AppLogicTest {
         assertFalse(svc.createAdminBooking("   ", false, LocalDate.now().plusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Rapat", "Booked").success);
         assertFalse(svc.createAdminBooking("", true, LocalDate.now().minusDays(1), LocalTime.of(9, 0), LocalTime.of(12, 0), 4, "Acara", "In Use").success);
         assertFalse(svc.checkInMemberToday("   ").success);
+
+        // Reservation code formatting & parsing
+        assertEquals("RSV-0007", RoomBookingService.formatReservationCode(7));
+        assertEquals(7, RoomBookingService.parseReservationId("RSV-0007"));
+        assertEquals(42, RoomBookingService.parseReservationId("rsv-42"));
+        assertEquals(-1, RoomBookingService.parseReservationId("MEM-0001"));
+        assertEquals(-1, RoomBookingService.parseReservationId("RSV-0"));
+    }
+
+    @Test
+    void reservationPassImageGeneratesExpectedDimensions() throws Exception {
+        RoomBooking booking = new RoomBooking();
+        booking.setBookingId(12);
+        booking.setMemberCode("MEM-0001");
+        booking.setBookerName("Budi Santoso");
+        booking.setBookingDate("2026-12-01");
+        booking.setStartTime("09:00");
+        booking.setEndTime("11:00");
+        booking.setParticipantCount(5);
+        booking.setPurpose("Diskusi Kelompok");
+        booking.setStatus("Booked");
+
+        var passImage = QrCodeHelper.generateReservationCardImage(booking);
+        assertNotNull(passImage);
+        assertEquals(QrCodeHelper.ID_CARD_WIDTH, passImage.getWidth());
+        assertEquals(QrCodeHelper.ID_CARD_HEIGHT, passImage.getHeight());
     }
 
     @Test
