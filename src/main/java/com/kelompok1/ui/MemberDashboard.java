@@ -3,12 +3,7 @@ package com.kelompok1.ui;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.kelompok1.model.User;
 import com.kelompok1.model.Book;
-import com.kelompok1.model.Transaction;
-import com.kelompok1.model.Fine;
 import com.kelompok1.service.BookService;
-import com.kelompok1.service.TransactionService;
-import com.kelompok1.service.FineService;
-import com.kelompok1.service.SettingsService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.ui.panel.MemberRoomBookingPanel;
 import com.kelompok1.ui.panel.UIUtils;
@@ -31,8 +26,6 @@ public class MemberDashboard extends JFrame {
     private SearchCatalogPanel catalogPanel;
     private MemberRoomBookingPanel roomPanel;
     private DigitalIdCardPanel idCardPanel;
-    private BorrowedBooksPanel borrowedPanel;
-    private FinesLedgerPanel finesPanel;
     private MemberSettingsPanel settingsPanel;
 
     public MemberDashboard(User user) {
@@ -82,16 +75,12 @@ public class MemberDashboard extends JFrame {
         catalogPanel = new SearchCatalogPanel();
         roomPanel = new MemberRoomBookingPanel(loggedInUser);
         idCardPanel = new DigitalIdCardPanel(loggedInUser);
-        borrowedPanel = new BorrowedBooksPanel(loggedInUser.getUserId());
-        finesPanel = new FinesLedgerPanel(loggedInUser.getUserId());
         settingsPanel = new MemberSettingsPanel();
 
         mainContentPanel.add(homePanel, "Dashboard");
         mainContentPanel.add(catalogPanel, "Catalog");
         mainContentPanel.add(roomPanel, "Room");
         mainContentPanel.add(idCardPanel, "IdCard");
-        mainContentPanel.add(borrowedPanel, "Borrowed");
-        mainContentPanel.add(finesPanel, "Fines");
         mainContentPanel.add(settingsPanel, "Settings");
 
         mainArea.add(mainContentPanel, BorderLayout.CENTER);
@@ -113,10 +102,6 @@ public class MemberDashboard extends JFrame {
             roomPanel.refreshData();
         } else if (tabName.equals("IdCard")) {
             idCardPanel.refreshData();
-        } else if (tabName.equals("Borrowed")) {
-            borrowedPanel.refreshTable();
-        } else if (tabName.equals("Fines")) {
-            finesPanel.refreshTable();
         }
     }
 
@@ -142,8 +127,6 @@ public class MemberDashboard extends JFrame {
         private final SidebarNavButton btnCatalog;
         private final SidebarNavButton btnRoom;
         private final SidebarNavButton btnIdCard;
-        private final SidebarNavButton btnBorrowed;
-        private final SidebarNavButton btnFines;
         private final SidebarNavButton btnSettings;
 
         public MemberSidebarPanel(User loggedInUser, SidebarListener listener) {
@@ -192,16 +175,12 @@ public class MemberDashboard extends JFrame {
             btnCatalog   = createNavButton("Katalog Buku",    "Catalog",   IconType.BOOK);
             btnRoom      = createNavButton("Ruang Diskusi",   "Room",      IconType.ROOM);
             btnIdCard    = createNavButton("ID Card Digital", "IdCard",    IconType.ID_CARD);
-            btnBorrowed  = createNavButton("Pinjaman Saya",   "Borrowed",  IconType.TRANSACTION);
-            btnFines     = createNavButton("Tagihan Denda",   "Fines",     IconType.FINE);
             btnSettings  = createNavButton("Pengaturan",      "Settings",  IconType.SETTINGS);
 
             group.add(btnDashboard);
             group.add(btnCatalog);
             group.add(btnRoom);
             group.add(btnIdCard);
-            group.add(btnBorrowed);
-            group.add(btnFines);
             group.add(btnSettings);
             btnDashboard.setSelected(true);
 
@@ -264,13 +243,11 @@ public class MemberDashboard extends JFrame {
                 case "Catalog"   -> btnCatalog.setSelected(true);
                 case "Room"      -> btnRoom.setSelected(true);
                 case "IdCard"    -> btnIdCard.setSelected(true);
-                case "Borrowed"  -> btnBorrowed.setSelected(true);
-                case "Fines"     -> btnFines.setSelected(true);
                 case "Settings"  -> btnSettings.setSelected(true);
             }
         }
 
-        private enum IconType { HOME, USERS, BOOK, ROOM, ID_CARD, TRANSACTION, FINE, DOCUMENT, SETTINGS, LOGOUT }
+        private enum IconType { HOME, USERS, BOOK, ROOM, ID_CARD, DOCUMENT, SETTINGS, LOGOUT }
 
         private static class SidebarIcon implements Icon {
             private final IconType type;
@@ -317,18 +294,6 @@ public class MemberDashboard extends JFrame {
                         g2.drawLine(11, 8, 15, 8);
                         g2.drawLine(11, 11, 15, 11);
                         g2.drawLine(5, 13, 9, 13);
-                    }
-                    case TRANSACTION -> {
-                        g2.drawLine(3, 7, 15, 7);
-                        g2.drawLine(15, 7, 12, 4);
-                        g2.drawLine(5, 13, 17, 13);
-                        g2.drawLine(5, 13, 8, 16);
-                    }
-                    case FINE -> {
-                        g2.drawOval(3, 3, 14, 14);
-                        g2.drawLine(10, 6, 10, 14);
-                        g2.drawArc(7, 6, 6, 4, 90, 180);
-                        g2.drawArc(7, 10, 6, 4, 270, 180);
                     }
                     case DOCUMENT -> {
                         g2.drawRect(4, 2, 12, 16);
@@ -818,238 +783,6 @@ public class MemberDashboard extends JFrame {
             return "Sisa " + diff + " hari";
         } catch (Exception e) {
             return "-";
-        }
-    }
-
-    // ─── Nested BorrowedBooksPanel Class ─────────────────────────────────────
-
-    public static class BorrowedBooksPanel extends JPanel {
-        private final TransactionService transactionService;
-        private final int userId;
-        private DefaultTableModel borrowedTableModel;
-        private JTable borrowedTable;
-        private JLabel borrowedTitleLabel;
-        private int currentPage = 1;
-        private final int pageSize = 15;
-        private JButton btnPrevPage;
-        private JButton btnNextPage;
-        private JLabel lblPage;
-
-        public BorrowedBooksPanel(int userId) {
-            this.transactionService = new TransactionService();
-            this.userId = userId;
-
-            setLayout(new BorderLayout());
-            setBackground(UIManager.getColor("Panel.background"));
-            setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
-
-            initPanel();
-        }
-
-        private void initPanel() {
-            JPanel headerPanel = new JPanel(new BorderLayout());
-            headerPanel.setBackground(UIManager.getColor("Panel.background"));
-
-            borrowedTitleLabel = new JLabel("Pinjaman Saya");
-            borrowedTitleLabel.putClientProperty(FlatClientProperties.STYLE, "font: bold +6");
-            headerPanel.add(borrowedTitleLabel, BorderLayout.WEST);
-
-            add(headerPanel, BorderLayout.NORTH);
-
-            String[] cols = {"ID Transaksi", "Judul Buku", "Tgl Pinjam", "Tenggat Waktu", "Tgl Kembali", "Status", "Keterangan"};
-            borrowedTableModel = new DefaultTableModel(new Object[][]{}, cols) {
-                @Override public boolean isCellEditable(int row, int col) { return false; }
-            };
-            borrowedTable = UIUtils.createStyledTable(new Object[][]{}, cols);
-            borrowedTable.setModel(borrowedTableModel);
-
-            JScrollPane scroll = new JScrollPane(borrowedTable);
-            add(scroll, BorderLayout.CENTER);
-
-            btnPrevPage = new JButton();
-            btnNextPage = new JButton();
-            lblPage = new JLabel("Halaman 1");
-
-            btnPrevPage.addActionListener(e -> {
-                if (currentPage > 1) {
-                    currentPage--;
-                    loadBorrowedData();
-                }
-            });
-
-            btnNextPage.addActionListener(e -> {
-                currentPage++;
-                loadBorrowedData();
-            });
-
-            add(UIUtils.createPaginationPanel(btnPrevPage, btnNextPage, lblPage), BorderLayout.SOUTH);
-
-            loadBorrowedData();
-        }
-
-        private void loadBorrowedData() {
-            borrowedTitleLabel.setText("Pinjaman Saya (Memuat...)");
-            borrowedTableModel.setRowCount(0);
-            if (btnPrevPage != null) btnPrevPage.setEnabled(false);
-            if (btnNextPage != null) btnNextPage.setEnabled(false);
-
-            new SwingWorker<List<Transaction>, Void>() {
-                @Override
-                protected List<Transaction> doInBackground() {
-                    return transactionService.getTransactionsByUser(userId, currentPage, pageSize);
-                }
-
-                @Override
-                protected void done() {
-                    try {
-                        List<Transaction> txs = get();
-                        java.time.LocalDate today = java.time.LocalDate.now();
-                        for (Transaction tx : txs) {
-                            String statusIndo = tx.getStatus();
-                            String note = "-";
-                            if ("Issued".equalsIgnoreCase(statusIndo)) {
-                                statusIndo = "Dipinjam";
-                                note = formatDueNote(tx.getDueDate(), today);
-                            } else if ("Returned".equalsIgnoreCase(statusIndo)) {
-                                statusIndo = "Dikembalikan";
-                            } else if ("Lost".equalsIgnoreCase(statusIndo)) {
-                                statusIndo = "Hilang";
-                            }
-
-                            borrowedTableModel.addRow(new Object[]{
-                                tx.getTransactionId(), tx.getBookTitle(),
-                                tx.getIssueDate(), tx.getDueDate(),
-                                tx.getReturnDate() == null ? "-" : tx.getReturnDate(),
-                                statusIndo, note
-                            });
-                        }
-                        if (lblPage != null) {
-                            lblPage.setText("Halaman " + currentPage);
-                            btnPrevPage.setEnabled(currentPage > 1);
-                            btnNextPage.setEnabled(txs.size() == pageSize);
-                        }
-                        borrowedTitleLabel.setText("Pinjaman Saya (" + borrowedTableModel.getRowCount() + " data ditampilkan)");
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        borrowedTitleLabel.setText("Pinjaman Saya (Gagal memuat data)");
-                    }
-                }
-            }.execute();
-        }
-
-        public void refreshTable() {
-            loadBorrowedData();
-        }
-    }
-
-    // ─── Nested FinesLedgerPanel Class ───────────────────────────────────────
-
-    public static class FinesLedgerPanel extends JPanel {
-        private final FineService fineService;
-        private final int userId;
-        private DefaultTableModel finesTableModel;
-        private JTable finesTable;
-        private JLabel finesTitleLabel;
-        private int currentPage = 1;
-        private final int pageSize = 15;
-        private JButton btnPrevPage;
-        private JButton btnNextPage;
-        private JLabel lblPage;
-
-        public FinesLedgerPanel(int userId) {
-            this.fineService = new FineService();
-            this.userId = userId;
-
-            setLayout(new BorderLayout());
-            setBackground(UIManager.getColor("Panel.background"));
-            setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
-
-            initPanel();
-        }
-
-        private void initPanel() {
-            JPanel headerPanel = new JPanel(new BorderLayout());
-            headerPanel.setBackground(UIManager.getColor("Panel.background"));
-
-            finesTitleLabel = new JLabel("Tagihan Denda Saya");
-            finesTitleLabel.putClientProperty(FlatClientProperties.STYLE, "font: bold +6");
-            headerPanel.add(finesTitleLabel, BorderLayout.WEST);
-
-            add(headerPanel, BorderLayout.NORTH);
-
-            String[] cols = {"ID Denda", "ID Transaksi", "Judul Buku", "Jenis Denda", "Jumlah Denda", "Status", "Diperbarui Pada"};
-            finesTableModel = new DefaultTableModel(new Object[][]{}, cols) {
-                @Override public boolean isCellEditable(int row, int col) { return false; }
-            };
-            finesTable = UIUtils.createStyledTable(new Object[][]{}, cols);
-            finesTable.setModel(finesTableModel);
-
-            JScrollPane scroll = new JScrollPane(finesTable);
-            add(scroll, BorderLayout.CENTER);
-
-            btnPrevPage = new JButton();
-            btnNextPage = new JButton();
-            lblPage = new JLabel("Halaman 1");
-
-            btnPrevPage.addActionListener(e -> {
-                if (currentPage > 1) {
-                    currentPage--;
-                    loadFinesData();
-                }
-            });
-
-            btnNextPage.addActionListener(e -> {
-                currentPage++;
-                loadFinesData();
-            });
-
-            add(UIUtils.createPaginationPanel(btnPrevPage, btnNextPage, lblPage), BorderLayout.SOUTH);
-
-            loadFinesData();
-        }
-
-        private void loadFinesData() {
-            finesTitleLabel.setText("Tagihan Denda Saya (Memuat...)");
-            finesTableModel.setRowCount(0);
-            if (btnPrevPage != null) btnPrevPage.setEnabled(false);
-            if (btnNextPage != null) btnNextPage.setEnabled(false);
-
-            new SwingWorker<List<Fine>, Void>() {
-                @Override
-                protected List<Fine> doInBackground() {
-                    return fineService.getFinesByUser(userId, currentPage, pageSize);
-                }
-
-                @Override
-                protected void done() {
-                    try {
-                        List<Fine> fines = get();
-                        for (Fine f : fines) {
-                            String statusIndo = "Paid".equalsIgnoreCase(f.getStatus()) ? "Lunas" : "Belum Lunas";
-                            String fineTypeIndo = "Lost".equalsIgnoreCase(f.getFineType()) ? "Buku Hilang" : "Keterlambatan";
-                            finesTableModel.addRow(new Object[]{
-                                f.getFineId(), f.getTransactionId(), f.getBookTitle(),
-                                fineTypeIndo,
-                                String.format("Rp %,.2f", f.getAmount()), statusIndo,
-                                f.getUpdatedAt() == null ? "-" : f.getUpdatedAt()
-                            });
-                        }
-                        if (lblPage != null) {
-                            lblPage.setText("Halaman " + currentPage);
-                            btnPrevPage.setEnabled(currentPage > 1);
-                            btnNextPage.setEnabled(fines.size() == pageSize);
-                        }
-                        finesTitleLabel.setText("Tagihan Denda Saya (" + finesTableModel.getRowCount() + " data ditampilkan)");
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        finesTitleLabel.setText("Tagihan Denda Saya (Gagal memuat data)");
-                    }
-                }
-            }.execute();
-        }
-
-        public void refreshTable() {
-            loadFinesData();
         }
     }
 

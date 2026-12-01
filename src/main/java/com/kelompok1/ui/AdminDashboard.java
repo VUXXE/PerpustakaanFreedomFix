@@ -7,10 +7,7 @@ import com.kelompok1.ui.panel.DashboardPanel;
 import com.kelompok1.ui.panel.DiscussionRoomPanel;
 import com.kelompok1.ui.panel.MembersPanel;
 import com.kelompok1.ui.panel.BooksPanel;
-import com.kelompok1.ui.panel.TransactionsPanel;
-import com.kelompok1.ui.panel.FinesPanel;
 import com.kelompok1.ui.panel.ReportsPanel;
-import com.kelompok1.ui.panel.SettingsPanel;
 import com.kelompok1.ui.panel.VisitsPanel;
 import com.kelompok1.util.DesignSystem;
 
@@ -48,12 +45,9 @@ public class AdminDashboard extends JFrame {
         DashboardPanel dashboardPanel = new DashboardPanel();
         MembersPanel membersPanel = new MembersPanel();
         BooksPanel booksPanel = new BooksPanel();
-        TransactionsPanel transactionsPanel = new TransactionsPanel();
         VisitsPanel visitsPanel = new VisitsPanel();
         DiscussionRoomPanel discussionRoomPanel = new DiscussionRoomPanel();
-        FinesPanel finesPanel = new FinesPanel();
         ReportsPanel reportsPanel = new ReportsPanel();
-        SettingsPanel settingsPanel = new SettingsPanel();
 
         SidebarPanel sidebar = new SidebarPanel(loggedInUser, new SidebarListener() {
             @Override
@@ -64,12 +58,9 @@ public class AdminDashboard extends JFrame {
                     case "Dashboard"      -> dashboardPanel.loadData();
                     case "Members"        -> membersPanel.refreshData();
                     case "Books"          -> booksPanel.refreshData();
-                    case "Transactions"   -> transactionsPanel.refreshData();
                     case "Visits"         -> visitsPanel.loadVisitsData();
                     case "DiscussionRoom" -> discussionRoomPanel.refreshAll();
-                    case "Fines"          -> finesPanel.refreshData();
                     case "Reports"        -> reportsPanel.refreshIfAnalyticsActive();
-                    case "Settings"       -> settingsPanel.refreshData();
                 }
             }
 
@@ -149,21 +140,16 @@ public class AdminDashboard extends JFrame {
         mainContent.add(dashboardPanel, "Dashboard");
         mainContent.add(membersPanel, "Members");
         mainContent.add(booksPanel, "Books");
-        mainContent.add(transactionsPanel, "Transactions");
         mainContent.add(visitsPanel, "Visits");
         mainContent.add(discussionRoomPanel, "DiscussionRoom");
-        mainContent.add(finesPanel, "Fines");
         mainContent.add(reportsPanel, "Reports");
-        mainContent.add(settingsPanel, "Settings");
 
         txtSearch.addActionListener(e -> {
             String q = txtSearch.getText().trim();
             switch (activeCard) {
                 case "Members"        -> { membersPanel.setSearchQuery(q); }
-                case "Transactions"   -> { transactionsPanel.setSearchQuery(q); }
                 case "Visits"         -> { visitsPanel.setSearchQuery(q); }
                 case "DiscussionRoom" -> { discussionRoomPanel.setSearchQuery(q); }
-                case "Fines"          -> { finesPanel.setSearchQuery(q); }
                 default             -> {
                     cardLayout.show(mainContent, "Books");
                     sidebar.setSelectedTab("Books");
@@ -184,12 +170,9 @@ public class AdminDashboard extends JFrame {
         private final SidebarNavButton btnDashboard;
         private final SidebarNavButton btnMembers;
         private final SidebarNavButton btnAddBooks;
-        private final SidebarNavButton btnCheckout;
         private final SidebarNavButton btnVisits;
         private final SidebarNavButton btnRoom;
-        private final SidebarNavButton btnFines;
         private final SidebarNavButton btnReports;
-        private final SidebarNavButton btnSettings;
 
         public SidebarPanel(User loggedInUser, SidebarListener listener) {
             this.listener = listener;
@@ -236,22 +219,16 @@ public class AdminDashboard extends JFrame {
             btnDashboard = createNavButton("Beranda",        "Dashboard",    IconType.HOME);
             btnMembers   = createNavButton("Members",        "Members",      IconType.USERS);
             btnAddBooks  = createNavButton("Manajemen Buku", "Books",        IconType.BOOK);
-            btnCheckout  = createNavButton("Transaksi",      "Transactions", IconType.TRANSACTION);
             btnVisits    = createNavButton("Kunjungan",      "Visits",         IconType.VISITS);
             btnRoom      = createNavButton("Ruang Diskusi",  "DiscussionRoom", IconType.ROOM);
-            btnFines     = createNavButton("Denda",          "Fines",          IconType.FINE);
             btnReports   = createNavButton("Laporan",        "Reports",      IconType.DOCUMENT);
-            btnSettings  = createNavButton("Pengaturan",     "Settings",     IconType.SETTINGS);
 
             group.add(btnDashboard);
             group.add(btnMembers);
             group.add(btnAddBooks);
-            group.add(btnCheckout);
             group.add(btnVisits);
             group.add(btnRoom);
-            group.add(btnFines);
             group.add(btnReports);
-            group.add(btnSettings);
             btnDashboard.setSelected(true);
 
             add(btnDashboard);
@@ -260,17 +237,11 @@ public class AdminDashboard extends JFrame {
             add(Box.createVerticalStrut(8));
             add(btnAddBooks);
             add(Box.createVerticalStrut(8));
-            add(btnCheckout);
-            add(Box.createVerticalStrut(8));
             add(btnVisits);
             add(Box.createVerticalStrut(8));
             add(btnRoom);
             add(Box.createVerticalStrut(8));
-            add(btnFines);
-            add(Box.createVerticalStrut(8));
             add(btnReports);
-            add(Box.createVerticalStrut(8));
-            add(btnSettings);
             add(Box.createVerticalStrut(8));
             add(Box.createVerticalGlue());
 
@@ -321,16 +292,13 @@ public class AdminDashboard extends JFrame {
                 case "Dashboard"    -> btnDashboard.setSelected(true);
                 case "Members"      -> btnMembers.setSelected(true);
                 case "Books"        -> btnAddBooks.setSelected(true);
-                case "Transactions" -> btnCheckout.setSelected(true);
                 case "Visits"         -> btnVisits.setSelected(true);
                 case "DiscussionRoom" -> btnRoom.setSelected(true);
-                case "Fines"          -> btnFines.setSelected(true);
                 case "Reports"      -> btnReports.setSelected(true);
-                case "Settings"     -> btnSettings.setSelected(true);
             }
         }
 
-        private enum IconType { HOME, USERS, BOOK, TRANSACTION, VISITS, ROOM, FINE, DOCUMENT, SETTINGS, LOGOUT }
+        private enum IconType { HOME, USERS, BOOK, VISITS, ROOM, DOCUMENT, LOGOUT }
 
         private static class SidebarIcon implements Icon {
             private final IconType type;
@@ -365,12 +333,6 @@ public class AdminDashboard extends JFrame {
                         g2.drawRect(3, 3, 14, 14);
                         g2.drawLine(10, 3, 10, 17);
                     }
-                    case TRANSACTION -> {
-                        g2.drawLine(3, 7, 15, 7);
-                        g2.drawLine(15, 7, 12, 4);
-                        g2.drawLine(5, 13, 17, 13);
-                        g2.drawLine(5, 13, 8, 16);
-                    }
                     case VISITS -> {
                         g2.drawRect(3, 3, 14, 14);
                         g2.drawLine(7, 8, 13, 8);
@@ -382,24 +344,11 @@ public class AdminDashboard extends JFrame {
                         g2.drawLine(6, 17, 14, 17);
                         g2.drawLine(10, 15, 10, 17);
                     }
-                    case FINE -> {
-                        g2.drawOval(3, 3, 14, 14);
-                        g2.drawLine(10, 6, 10, 14);
-                        g2.drawArc(7, 6, 6, 4, 90, 180);
-                        g2.drawArc(7, 10, 6, 4, 270, 180);
-                    }
                     case DOCUMENT -> {
                         g2.drawRect(4, 2, 12, 16);
                         g2.drawLine(7, 6, 13, 6);
                         g2.drawLine(7, 10, 13, 10);
                         g2.drawLine(7, 14, 10, 14);
-                    }
-                    case SETTINGS -> {
-                        g2.drawOval(6, 6, 8, 8);
-                        g2.drawLine(10, 2, 10, 4); g2.drawLine(10, 16, 10, 18);
-                        g2.drawLine(2, 10, 4, 10); g2.drawLine(16, 10, 18, 10);
-                        g2.drawLine(4, 4, 6, 6);   g2.drawLine(14, 14, 16, 16);
-                        g2.drawLine(14, 4, 16, 6); g2.drawLine(4, 14, 6, 16);
                     }
                     case LOGOUT -> {
                         g2.drawRect(3, 3, 8, 14);

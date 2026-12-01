@@ -210,17 +210,45 @@ public class RoomBookingService {
         return insertBookingForMember(targetUser, bookingDate, startTime, endTime, participantCount, effectivePurpose, false, status);
     }
 
+    public static String formatReservationCode(int bookingId) {
+        return bookingId > 0 ? String.format("RSV-%04d", bookingId) : "-";
+    }
+
+    public static int parseReservationId(String input) {
+        if (input == null) {
+            return -1;
+        }
+        String trimmed = input.trim().toUpperCase();
+        if (!trimmed.matches("^RSV-?\\d+$")) {
+            return -1;
+        }
+        String digits = trimmed.startsWith("RSV-") ? trimmed.substring(4) : trimmed.substring(3);
+        try {
+            int id = Integer.parseInt(digits);
+            return id > 0 ? id : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
     /**
-     * Checks in a member for their scheduled booking today by marking it 'In Use'.
+     * Checks in a member's scheduled booking for today via reservation QR code (RSV-XXXX)
+     * or member code/ID, transitioning Booked -> In Use.
      */
     public BookingResult checkInMemberToday(String memberInput) {
         if (memberInput == null || memberInput.trim().isEmpty()) {
-            return new BookingResult(false, "Scan QR atau masukkan Kode/ID Anggota.", null);
+            return new BookingResult(false, "Scan QR atau masukkan Kode Reservasi / Kode Anggota.", null);
         }
-        User member = visitService.resolveMember(memberInput.trim());
+        String trimmed = memberInput.trim();
+        int reservationId = parseReservationId(trimmed);
+        if (reservationId > 0) {
+            return checkInByReservationId(reservationId);
+        }
+
+        User member = visitService.resolveMember(trimmed);
         if (member == null) {
             return new BookingResult(false,
-                    "Anggota dengan kode/ID \"" + memberInput.trim() + "\" tidak ditemukan.", null);
+                    "Kode reservasi atau anggota \"" + trimmed + "\" tidak ditemukan.", null);
         }
 
         String findSql = "SELECT rb.*, u.full_name FROM room_bookings rb " +
@@ -253,6 +281,51 @@ public class RoomBookingService {
             return new BookingResult(false, "Kesalahan database: " + e.getMessage(), null);
         }
         return new BookingResult(false, "Gagal memproses check-in ruang diskusi.", null);
+    }
+
+    private BookingResult checkInByReservationId(int bookingId) {
+        String code = formatReservationCode(bookingId);
+        String findSql = "SELECT rb.*, u.full_name, (rb.booking_date = CURDATE()) AS is_today " +
+                "FROM room_bookings rb " +
+                "JOIN users u ON rb.user_id = u.user_id " +
+                "WHERE rb.booking_id = ? LIMIT 1";
+        String updateSql = "UPDATE room_bookings SET status = 'In Use' WHERE booking_id = ? AND status = 'Booked'";
+
+        try (Connection conn = DatabaseHelper.getConnection();
+             PreparedStatement findStmt = conn.prepareStatement(findSql)) {
+            findStmt.setInt(1, bookingId);
+            try (ResultSet rs = findStmt.executeQuery()) {
+                if (!rs.next()) {
+                    return new BookingResult(false, "Reservasi " + code + " tidak ditemukan.", null);
+                }
+                RoomBooking b = mapRow(rs);
+                boolean isToday = rs.getBoolean("is_today");
+                if ("In Use".equalsIgnoreCase(b.getStatus())) {
+                    return new BookingResult(false, "Reservasi " + code + " sudah berstatus Sedang Dipakai.", b);
+                }
+                if (!"Booked".equalsIgnoreCase(b.getStatus())) {
+                    return new BookingResult(false,
+                            "Reservasi " + code + " berstatus " + formatStatusIndo(b.getStatus()) + " dan tidak dapat check-in.", b);
+                }
+                if (!isToday) {
+                    return new BookingResult(false,
+                            "Reservasi " + code + " dijadwalkan untuk " + b.getBookingDate() + ", bukan hari ini.", b);
+                }
+                try (PreparedStatement updStmt = conn.prepareStatement(updateSql)) {
+                    updStmt.setInt(1, bookingId);
+                    if (updStmt.executeUpdate() > 0) {
+                        b.setStatus("In Use");
+                        return new BookingResult(true,
+                                "Check-in berhasil (" + code + "): " + b.getBookerName() + " (" + b.getStartTime() + "–" + b.getEndTime() + ") sekarang Sedang Dipakai.",
+                                b);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new BookingResult(false, "Kesalahan database: " + e.getMessage(), null);
+        }
+        return new BookingResult(false, "Gagal memproses check-in reservasi " + code + ".", null);
     }
 
     private User findAdminUser() {

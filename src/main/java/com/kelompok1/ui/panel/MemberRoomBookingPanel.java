@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.kelompok1.model.RoomBooking;
 import com.kelompok1.model.User;
 import com.kelompok1.service.RoomBookingService;
+import com.kelompok1.ui.QrCodeHelper;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
@@ -31,6 +32,7 @@ public class MemberRoomBookingPanel extends JPanel {
 
     private DefaultTableModel myTableModel;
     private JTable myBookingsTable;
+    private JButton btnShowPass;
     private JButton btnCancelBooking;
     private List<RoomBooking> currentMyBookings = new ArrayList<>();
 
@@ -161,20 +163,31 @@ public class MemberRoomBookingPanel extends JPanel {
         JPanel tableHeader = new JPanel(new BorderLayout());
         tableHeader.setOpaque(false);
 
-        JLabel lblHint = new JLabel("Tunjukkan ID Card QR Anda saat tiba di ruang diskusi untuk memulai sesi.");
+        JLabel lblHint = new JLabel("Tunjukkan QR Tanda Reservasi atau ID Card saat tiba di ruang diskusi untuk check-in.");
         lblHint.setFont(DesignSystem.bodyFont(12.5f, Font.PLAIN));
         lblHint.setForeground(DesignSystem.ON_SURFACE_VARIANT);
         tableHeader.add(lblHint, BorderLayout.WEST);
+
+        JPanel actionGroup = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actionGroup.setOpaque(false);
+
+        btnShowPass = new JButton("Lihat Tanda Reservasi");
+        DesignSystem.applyPrimaryButton(btnShowPass);
+        btnShowPass.setEnabled(false);
+        btnShowPass.addActionListener(e -> showSelectedReservationPass());
 
         btnCancelBooking = new JButton("Batalkan Reservasi");
         DesignSystem.applyDangerButton(btnCancelBooking);
         btnCancelBooking.setEnabled(false);
         btnCancelBooking.addActionListener(e -> cancelSelectedBooking());
-        tableHeader.add(btnCancelBooking, BorderLayout.EAST);
+
+        actionGroup.add(btnShowPass);
+        actionGroup.add(btnCancelBooking);
+        tableHeader.add(actionGroup, BorderLayout.EAST);
 
         tablePanel.add(tableHeader, BorderLayout.NORTH);
 
-        String[] cols = {"ID", "Tanggal", "Waktu", "Peserta", "Keperluan", "Status"};
+        String[] cols = {"ID", "Kode", "Tanggal", "Waktu", "Peserta", "Keperluan", "Status"};
         myTableModel = new DefaultTableModel(new Object[][]{}, cols) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
@@ -186,12 +199,22 @@ public class MemberRoomBookingPanel extends JPanel {
 
         myBookingsTable.getSelectionModel().addListSelectionListener(e -> {
             int row = myBookingsTable.getSelectedRow();
+            boolean hasSelection = row >= 0 && row < currentMyBookings.size();
             boolean canCancel = false;
-            if (row >= 0 && row < currentMyBookings.size()) {
+            if (hasSelection) {
                 RoomBooking b = currentMyBookings.get(row);
                 canCancel = "Booked".equalsIgnoreCase(b.getStatus());
             }
+            btnShowPass.setEnabled(hasSelection);
             btnCancelBooking.setEnabled(canCancel);
+        });
+        myBookingsTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && myBookingsTable.getSelectedRow() >= 0) {
+                    showSelectedReservationPass();
+                }
+            }
         });
 
         JScrollPane scroll = new JScrollPane(myBookingsTable);
@@ -240,12 +263,16 @@ public class MemberRoomBookingPanel extends JPanel {
                         if (tabs != null) {
                             tabs.setSelectedIndex(1);
                         }
-                        JOptionPane.showMessageDialog(
-                                MemberRoomBookingPanel.this,
-                                res.message + "\n\nTunjukkan ID Card QR Anda ke petugas saat tiba di ruang diskusi.",
-                                "Reservasi Berhasil",
-                                JOptionPane.INFORMATION_MESSAGE
-                        );
+                        if (res.booking != null) {
+                            QrCodeHelper.showReservationPassDialog(MemberRoomBookingPanel.this, res.booking);
+                        } else {
+                            JOptionPane.showMessageDialog(
+                                    MemberRoomBookingPanel.this,
+                                    res.message + "\n\nTunjukkan Tanda Reservasi atau ID Card QR Anda ke petugas saat tiba di ruang diskusi.",
+                                    "Reservasi Berhasil",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
+                        }
                     } else {
                         lblFeedback.setForeground(DesignSystem.ERROR);
                         lblFeedback.setText("✕ " + res.message);
@@ -258,6 +285,14 @@ public class MemberRoomBookingPanel extends JPanel {
             }
         };
         worker.execute();
+    }
+
+    private void showSelectedReservationPass() {
+        int row = myBookingsTable.getSelectedRow();
+        if (row < 0 || row >= currentMyBookings.size()) {
+            return;
+        }
+        QrCodeHelper.showReservationPassDialog(this, currentMyBookings.get(row));
     }
 
     private void cancelSelectedBooking() {
@@ -302,6 +337,7 @@ public class MemberRoomBookingPanel extends JPanel {
 
     private void loadMyBookings() {
         myTableModel.setRowCount(0);
+        btnShowPass.setEnabled(false);
         btnCancelBooking.setEnabled(false);
 
         SwingWorker<List<RoomBooking>, Void> worker = new SwingWorker<>() {
@@ -317,6 +353,7 @@ public class MemberRoomBookingPanel extends JPanel {
                     for (RoomBooking b : currentMyBookings) {
                         myTableModel.addRow(new Object[]{
                                 b.getBookingId(),
+                                RoomBookingService.formatReservationCode(b.getBookingId()),
                                 b.getBookingDate(),
                                 b.getStartTime() + " – " + b.getEndTime(),
                                 b.getParticipantCount() + " org",

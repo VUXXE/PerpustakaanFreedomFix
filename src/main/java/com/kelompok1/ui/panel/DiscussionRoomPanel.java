@@ -5,12 +5,15 @@ import com.kelompok1.model.RoomBooking;
 import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
+import com.kelompok1.ui.CameraQrScanner;
 import com.kelompok1.ui.MemberAutocompleteHelper;
+import com.kelompok1.ui.QrCodeHelper;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -41,11 +44,17 @@ public class DiscussionRoomPanel extends JPanel {
     private JLabel lblRoomStatusDetail;
     private JTextField txtCheckInInput;
     private JButton btnQuickCheckIn;
+    private JButton btnToggleCamera;
+    private JPanel cameraPreviewPanel;
+    private volatile BufferedImage cameraFrame;
+    private boolean cameraStarting = false;
+    private final CameraQrScanner cameraScanner = new CameraQrScanner();
     private JLabel lblCheckInFeedback;
     private JComboBox<String> comboFilter;
     private JLabel lblTableTitle;
     private DefaultTableModel tableModel;
     private JTable bookingsTable;
+    private JButton btnShowPass;
     private JButton btnStartUse;
     private JButton btnComplete;
     private JButton btnCancel;
@@ -77,6 +86,11 @@ public class DiscussionRoomPanel extends JPanel {
         initPanel();
         loadBookings();
         refreshDayConflicts();
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED) != 0 && !isDisplayable()) {
+                stopCameraFeed();
+            }
+        });
     }
 
     private void initPanel() {
@@ -108,68 +122,154 @@ public class DiscussionRoomPanel extends JPanel {
     }
 
     private JPanel buildScheduleTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 12));
+        JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
         panel.setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
 
-        // Top: Live Status + Quick QR Check-In Card
-        JPanel checkInCard = UIUtils.createCardPanel(new BorderLayout(16, 8));
-        checkInCard.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
+        // Left: Live Status + Quick QR Check-In & Camera Scanner Card
+        JPanel checkInCard = UIUtils.createCardPanel(new BorderLayout(0, 12));
+        checkInCard.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        checkInCard.setPreferredSize(new Dimension(360, 400));
+        checkInCard.setMinimumSize(new Dimension(320, 200));
 
-        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel statusBox = new JPanel();
+        statusBox.setLayout(new BoxLayout(statusBox, BoxLayout.Y_AXIS));
+        statusBox.setOpaque(false);
+
+        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         statusRow.setOpaque(false);
+        statusRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         lblRoomStatusBadge = new JLabel("Memeriksa status...");
         lblRoomStatusBadge.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
         lblRoomStatusBadge.setOpaque(true);
         lblRoomStatusBadge.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        statusRow.add(lblRoomStatusBadge);
 
-        lblRoomStatusDetail = new JLabel("");
+        lblRoomStatusDetail = new JLabel(" ");
         lblRoomStatusDetail.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
         lblRoomStatusDetail.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+        lblRoomStatusDetail.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lblRoomStatusDetail.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
 
-        statusRow.add(lblRoomStatusBadge);
-        statusRow.add(lblRoomStatusDetail);
-        checkInCard.add(statusRow, BorderLayout.NORTH);
+        statusBox.add(statusRow);
+        statusBox.add(lblRoomStatusDetail);
+        checkInCard.add(statusBox, BorderLayout.NORTH);
 
-        JPanel scanRow = new JPanel(new BorderLayout(10, 0));
-        scanRow.setOpaque(false);
-        txtCheckInInput = UIUtils.createFormTextField("Scan QR / ketik Kode Anggota untuk Check-In hari ini (contoh: MEM-0001)");
+        JPanel scanControls = new JPanel();
+        scanControls.setLayout(new BoxLayout(scanControls, BoxLayout.Y_AXIS));
+        scanControls.setOpaque(false);
+
+        JLabel lblScanTitle = new JLabel("Scan / Input Kode Reservasi atau Anggota");
+        lblScanTitle.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
+        lblScanTitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+        lblScanTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        txtCheckInInput = UIUtils.createFormTextField("RSV-0001 atau MEM-0001...");
+        txtCheckInInput.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtCheckInInput.setAlignmentX(Component.LEFT_ALIGNMENT);
         txtCheckInInput.addActionListener(e -> performQuickCheckIn());
 
-        btnQuickCheckIn = new JButton("Check-In QR (Mulai Pakai)");
+        JPanel scanButtons = new JPanel(new GridLayout(1, 2, 8, 0));
+        scanButtons.setOpaque(false);
+        scanButtons.setAlignmentX(Component.LEFT_ALIGNMENT);
+        scanButtons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+
+        btnToggleCamera = new JButton("Aktifkan Kamera QR");
+        DesignSystem.applySecondaryButton(btnToggleCamera);
+        btnToggleCamera.addActionListener(e -> toggleCameraFeed());
+
+        btnQuickCheckIn = new JButton("Check-In QR");
         DesignSystem.applyPrimaryButton(btnQuickCheckIn);
-        btnQuickCheckIn.setPreferredSize(new Dimension(200, txtCheckInInput.getPreferredSize().height));
         btnQuickCheckIn.addActionListener(e -> performQuickCheckIn());
 
-        scanRow.add(txtCheckInInput, BorderLayout.CENTER);
-        scanRow.add(btnQuickCheckIn, BorderLayout.EAST);
-        checkInCard.add(scanRow, BorderLayout.CENTER);
+        scanButtons.add(btnToggleCamera);
+        scanButtons.add(btnQuickCheckIn);
+
+        scanControls.add(lblScanTitle);
+        scanControls.add(Box.createVerticalStrut(6));
+        scanControls.add(txtCheckInInput);
+        scanControls.add(Box.createVerticalStrut(8));
+        scanControls.add(scanButtons);
+
+        cameraPreviewPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(0x18181B));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                BufferedImage frame = cameraFrame;
+                if (frame != null) {
+                    int w = getWidth();
+                    int h = getHeight();
+                    double scale = Math.min((double) w / frame.getWidth(), (double) h / frame.getHeight());
+                    int dw = (int) (frame.getWidth() * scale);
+                    int dh = (int) (frame.getHeight() * scale);
+                    g2.drawImage(frame, (w - dw) / 2, (h - dh) / 2, dw, dh, null);
+                } else {
+                    g2.setColor(Color.WHITE);
+                    g2.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+                    String msg = cameraStarting ? "Menghubungkan kamera..." : "Arahkan QR ke kamera";
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString(msg, (getWidth() - fm.stringWidth(msg)) / 2, getHeight() / 2);
+                }
+                g2.dispose();
+            }
+        };
+        cameraPreviewPanel.setOpaque(false);
+        cameraPreviewPanel.setPreferredSize(new Dimension(320, 220));
+        cameraPreviewPanel.setVisible(false);
+
+        JPanel scanCenter = new JPanel(new BorderLayout(0, 12));
+        scanCenter.setOpaque(false);
+        scanCenter.add(scanControls, BorderLayout.NORTH);
+        scanCenter.add(cameraPreviewPanel, BorderLayout.CENTER);
+        checkInCard.add(scanCenter, BorderLayout.CENTER);
 
         lblCheckInFeedback = new JLabel(" ");
         lblCheckInFeedback.setFont(DesignSystem.bodyFont(11.5f, Font.BOLD));
         checkInCard.add(lblCheckInFeedback, BorderLayout.SOUTH);
 
-        panel.add(checkInCard, BorderLayout.NORTH);
-
-        // Center: Schedule Table & Status Controls
-        JPanel tableWrapper = new JPanel(new BorderLayout(0, 8));
+        // Right: Schedule Table & Status Controls
+        JPanel tableWrapper = new JPanel(new BorderLayout(0, 10));
         tableWrapper.setOpaque(false);
+        tableWrapper.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
 
-        JPanel headerBar = new JPanel(new BorderLayout());
-        headerBar.setOpaque(false);
+        JPanel headerStack = new JPanel();
+        headerStack.setLayout(new BoxLayout(headerStack, BoxLayout.Y_AXIS));
+        headerStack.setOpaque(false);
+
+        JPanel topHeaderRow = new JPanel(new BorderLayout(8, 0));
+        topHeaderRow.setOpaque(false);
+        topHeaderRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         lblTableTitle = new JLabel("Jadwal Ruang Diskusi (Memuat...)");
         lblTableTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
-        headerBar.add(lblTableTitle, BorderLayout.WEST);
+        topHeaderRow.add(lblTableTitle, BorderLayout.WEST);
 
-        JPanel rightControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        rightControls.setOpaque(false);
+        JPanel filterControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        filterControls.setOpaque(false);
         comboFilter = new JComboBox<>(new String[]{"Mendatang (Aktif)", "Hari Ini", "Semua"});
         comboFilter.addActionListener(e -> loadBookings());
 
         JButton btnRefresh = new JButton("Refresh");
         DesignSystem.applySecondaryButton(btnRefresh);
         btnRefresh.addActionListener(e -> refreshAll());
+
+        filterControls.add(new JLabel("Filter:"));
+        filterControls.add(comboFilter);
+        filterControls.add(btnRefresh);
+        topHeaderRow.add(filterControls, BorderLayout.EAST);
+
+        JPanel actionRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        actionRow.setOpaque(false);
+        actionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        btnShowPass = new JButton("Tanda Reservasi");
+        DesignSystem.applySecondaryButton(btnShowPass);
+        btnShowPass.setEnabled(false);
+        btnShowPass.addActionListener(e -> showSelectedReservationPass());
 
         btnStartUse = new JButton("Mulai Pakai");
         DesignSystem.applySecondaryButton(btnStartUse);
@@ -186,15 +286,16 @@ public class DiscussionRoomPanel extends JPanel {
         btnCancel.setEnabled(false);
         btnCancel.addActionListener(e -> updateSelectedStatus("Cancelled"));
 
-        rightControls.add(new JLabel("Filter:"));
-        rightControls.add(comboFilter);
-        rightControls.add(btnRefresh);
-        rightControls.add(btnStartUse);
-        rightControls.add(btnComplete);
-        rightControls.add(btnCancel);
-        headerBar.add(rightControls, BorderLayout.EAST);
+        actionRow.add(btnShowPass);
+        actionRow.add(btnStartUse);
+        actionRow.add(btnComplete);
+        actionRow.add(btnCancel);
 
-        tableWrapper.add(headerBar, BorderLayout.NORTH);
+        headerStack.add(topHeaderRow);
+        headerStack.add(Box.createVerticalStrut(8));
+        headerStack.add(actionRow);
+
+        tableWrapper.add(headerStack, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Tanggal", "Waktu", "Kode Anggota", "Pemesan", "Peserta", "Keperluan", "Status"};
         tableModel = new DefaultTableModel(new Object[][]{}, cols) {
@@ -210,15 +311,31 @@ public class DiscussionRoomPanel extends JPanel {
             int row = bookingsTable.getSelectedRow();
             boolean valid = row >= 0 && row < currentBookings.size();
             String st = valid ? currentBookings.get(row).getStatus() : "";
+            btnShowPass.setEnabled(valid);
             btnStartUse.setEnabled(valid && "Booked".equalsIgnoreCase(st));
             btnComplete.setEnabled(valid && ("Booked".equalsIgnoreCase(st) || "In Use".equalsIgnoreCase(st)));
             btnCancel.setEnabled(valid && ("Booked".equalsIgnoreCase(st) || "In Use".equalsIgnoreCase(st)));
+        });
+        bookingsTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && bookingsTable.getSelectedRow() >= 0) {
+                    showSelectedReservationPass();
+                }
+            }
         });
 
         JScrollPane scroll = new JScrollPane(bookingsTable);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         tableWrapper.add(scroll, BorderLayout.CENTER);
-        panel.add(tableWrapper, BorderLayout.CENTER);
+
+        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, checkInCard, tableWrapper);
+        splitPane.setDividerLocation(360);
+        splitPane.setResizeWeight(0.0);
+        splitPane.setContinuousLayout(true);
+        splitPane.setBorder(BorderFactory.createEmptyBorder());
+        splitPane.setOpaque(false);
+        panel.add(splitPane, BorderLayout.CENTER);
 
         return panel;
     }
@@ -407,6 +524,69 @@ public class DiscussionRoomPanel extends JPanel {
         return lbl;
     }
 
+    private void showSelectedReservationPass() {
+        int row = bookingsTable.getSelectedRow();
+        if (row < 0 || row >= currentBookings.size()) {
+            return;
+        }
+        QrCodeHelper.showReservationPassDialog(this, currentBookings.get(row));
+    }
+
+    private void toggleCameraFeed() {
+        if (cameraScanner.isRunning() || cameraStarting) {
+            stopCameraFeed();
+        } else {
+            startCameraFeed();
+        }
+    }
+
+    private void startCameraFeed() {
+        if (cameraScanner.isRunning() || cameraStarting) {
+            return;
+        }
+        cameraStarting = true;
+        btnToggleCamera.setText("Matikan Kamera QR");
+        cameraPreviewPanel.setVisible(true);
+        cameraPreviewPanel.revalidate();
+        cameraPreviewPanel.repaint();
+
+        cameraScanner.start(
+                frame -> {
+                    cameraStarting = false;
+                    cameraFrame = frame;
+                    cameraPreviewPanel.repaint();
+                },
+                decodedText -> {
+                    txtCheckInInput.setText(decodedText);
+                    performQuickCheckIn();
+                },
+                errorMessage -> {
+                    cameraStarting = false;
+                    cameraFrame = null;
+                    btnToggleCamera.setText("Aktifkan Kamera QR");
+                    cameraPreviewPanel.setVisible(false);
+                    cameraPreviewPanel.revalidate();
+                    cameraPreviewPanel.repaint();
+                    lblCheckInFeedback.setForeground(DesignSystem.ERROR);
+                    lblCheckInFeedback.setText("<html>✕ " + errorMessage + "</html>");
+                }
+        );
+    }
+
+    private void stopCameraFeed() {
+        cameraStarting = false;
+        cameraScanner.stop();
+        cameraFrame = null;
+        if (btnToggleCamera != null) {
+            btnToggleCamera.setText("Aktifkan Kamera QR");
+        }
+        if (cameraPreviewPanel != null) {
+            cameraPreviewPanel.setVisible(false);
+            cameraPreviewPanel.revalidate();
+            cameraPreviewPanel.repaint();
+        }
+    }
+
     private void performQuickCheckIn() {
         String input = txtCheckInInput.getText().trim();
         btnQuickCheckIn.setEnabled(false);
@@ -422,14 +602,14 @@ public class DiscussionRoomPanel extends JPanel {
                 try {
                     RoomBookingService.BookingResult res = get();
                     lblCheckInFeedback.setForeground(res.success ? DesignSystem.SUCCESS : DesignSystem.ERROR);
-                    lblCheckInFeedback.setText((res.success ? "✓ " : "✕ ") + res.message);
+                    lblCheckInFeedback.setText("<html>" + (res.success ? "✓ " : "✕ ") + res.message + "</html>");
                     if (res.success) {
                         txtCheckInInput.setText("");
                         loadBookings();
                     }
                 } catch (Exception ex) {
                     lblCheckInFeedback.setForeground(DesignSystem.ERROR);
-                    lblCheckInFeedback.setText("✕ Gagal memproses check-in: " + ex.getMessage());
+                    lblCheckInFeedback.setText("<html>✕ Gagal memproses check-in: " + ex.getMessage() + "</html>");
                 }
             }
         };
@@ -617,6 +797,7 @@ public class DiscussionRoomPanel extends JPanel {
     public void loadBookings() {
         lblTableTitle.setText("Jadwal Ruang Diskusi (Memuat...)");
         tableModel.setRowCount(0);
+        btnShowPass.setEnabled(false);
         btnStartUse.setEnabled(false);
         btnComplete.setEnabled(false);
         btnCancel.setEnabled(false);

@@ -115,11 +115,4 @@ public class ReportGenerator {
             JOptionPane.showMessageDialog(null, "Gagal memproses pratinjau laporan: " + e.getMessage(), "Kesalahan Sistem", JOptionPane.ERROR_MESSAGE);
         }
     }
-
-    // specific method for defaulters list
-    public static void generateDefaultersReport(String outputPdfPath) {
-        Map<String, Object> params = new HashMap<>();
-        params.put("status_filter", "Unpaid");
-        generateReport("/reports/fines_report.jrxml", outputPdfPath, params);
-    }
 }

@@ -103,50 +103,12 @@ public class DatabaseHelper {
                     "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP" +
                     ");");
 
-            // 3. TRANSACTIONS TABLE
-            stmt.execute("CREATE TABLE IF NOT EXISTS transactions (" +
-                    "transaction_id INT AUTO_INCREMENT PRIMARY KEY, " +
-                    "book_id INTEGER NOT NULL, " +
-                    "user_id INTEGER NOT NULL, " +
-                    "issue_date DATE NOT NULL, " +
-                    "due_date DATE NOT NULL, " +
-                    "return_date DATE NULL, " +
-                    "status VARCHAR(50) NOT NULL DEFAULT 'Issued' CHECK(status IN ('Issued', 'Returned', 'Lost')), " +
-                    "FOREIGN KEY (book_id) REFERENCES books(book_id) ON DELETE RESTRICT, " +
-                    "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT" +
-                    ");");
+            // Drop deprecated borrowing, fines, and settings tables if they exist
+            stmt.execute("DROP TABLE IF EXISTS fines;");
+            stmt.execute("DROP TABLE IF EXISTS transactions;");
+            stmt.execute("DROP TABLE IF EXISTS settings;");
 
-            // Safely upgrade legacy TEXT date columns to DATE when possible
-            executeIgnoreError(stmt, "UPDATE transactions SET return_date = NULL WHERE return_date = '';");
-            executeIgnoreError(stmt, "ALTER TABLE transactions MODIFY COLUMN issue_date DATE NOT NULL;");
-            executeIgnoreError(stmt, "ALTER TABLE transactions MODIFY COLUMN due_date DATE NOT NULL;");
-            executeIgnoreError(stmt, "ALTER TABLE transactions MODIFY COLUMN return_date DATE NULL;");
-
-            // 4. FINES TABLE
-            stmt.execute("CREATE TABLE IF NOT EXISTS fines (" +
-                    "fine_id INT AUTO_INCREMENT PRIMARY KEY, " +
-                    "transaction_id INTEGER NOT NULL UNIQUE, " +
-                    "amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00 CHECK (amount >= 0), " +
-                    "status VARCHAR(50) NOT NULL DEFAULT 'Unpaid' CHECK(status IN ('Unpaid', 'Paid')), " +
-                    "fine_type VARCHAR(20) NOT NULL DEFAULT 'Overdue' CHECK(fine_type IN ('Overdue', 'Lost')), " +
-                    "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, " +
-                    "FOREIGN KEY (transaction_id) REFERENCES transactions(transaction_id) ON DELETE CASCADE" +
-                    ");");
-
-            // Migration for existing databases missing fine_type
-            executeIgnoreError(stmt, "ALTER TABLE fines ADD COLUMN fine_type VARCHAR(20) NOT NULL DEFAULT 'Overdue';");
-            // Backfill fine_type for existing Lost transactions
-            executeIgnoreError(stmt,
-                    "UPDATE fines f JOIN transactions t ON f.transaction_id = t.transaction_id " +
-                    "SET f.fine_type = 'Lost' WHERE t.status = 'Lost' AND f.fine_type = 'Overdue';");
-
-            // 5. SETTINGS TABLE
-            stmt.execute("CREATE TABLE IF NOT EXISTS settings (" +
-                    "`key` VARCHAR(255) PRIMARY KEY, " +
-                    "value VARCHAR(255) NOT NULL" +
-                    ");");
-
-            // 6. VISITS TABLE (Visitor Check-in)
+            // 3. VISITS TABLE (Visitor Check-in)
             stmt.execute("CREATE TABLE IF NOT EXISTS visits (" +
                     "visit_id INT AUTO_INCREMENT PRIMARY KEY, " +
                     "user_id INT NOT NULL, " +
@@ -158,7 +120,7 @@ public class DatabaseHelper {
                     "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE" +
                     ");");
 
-            // 7. DISCUSSION ROOM BOOKINGS TABLE (Capacity: 8 people)
+            // 4. DISCUSSION ROOM BOOKINGS TABLE (Capacity: 8 people)
             stmt.execute("CREATE TABLE IF NOT EXISTS room_bookings (" +
                     "booking_id INT AUTO_INCREMENT PRIMARY KEY, " +
                     "user_id INT NOT NULL, " +
@@ -175,23 +137,13 @@ public class DatabaseHelper {
                     ");");
 
             // Helpful indexes for query performance (ignored if already exist)
-            executeIgnoreError(stmt, "CREATE INDEX idx_tx_status_due ON transactions (status, due_date);");
-            executeIgnoreError(stmt, "CREATE INDEX idx_tx_user ON transactions (user_id);");
-            executeIgnoreError(stmt, "CREATE INDEX idx_tx_book ON transactions (book_id);");
             executeIgnoreError(stmt, "CREATE INDEX idx_books_isbn ON books (isbn);");
             executeIgnoreError(stmt, "CREATE INDEX idx_books_title ON books (title(191));");
-            executeIgnoreError(stmt, "CREATE INDEX idx_fines_status ON fines (status);");
             executeIgnoreError(stmt, "CREATE INDEX idx_visits_date ON visits (visit_date);");
             executeIgnoreError(stmt, "CREATE INDEX idx_visits_category ON visits (visitor_category);");
             executeIgnoreError(stmt, "CREATE INDEX idx_visits_user ON visits (user_id);");
             executeIgnoreError(stmt, "CREATE INDEX idx_room_bookings_date ON room_bookings (booking_date, start_time, end_time);");
             executeIgnoreError(stmt, "CREATE INDEX idx_room_bookings_user ON room_bookings (user_id);");
-
-            // Seed default settings if empty
-            stmt.execute("INSERT IGNORE INTO settings (`key`, value) VALUES ('fine_rate', '5000');");
-            stmt.execute("INSERT IGNORE INTO settings (`key`, value) VALUES ('borrow_duration', '7');");
-            stmt.execute("INSERT IGNORE INTO settings (`key`, value) VALUES ('max_borrow_limit', '3');");
-            stmt.execute("INSERT IGNORE INTO settings (`key`, value) VALUES ('block_borrow_with_unpaid_fines', 'true');");
 
             // Insert default admin ONLY if not already present (preserves custom admin password!)
             String adminHash = com.kelompok1.service.UserService.hashPassword("admin123");
