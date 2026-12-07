@@ -14,6 +14,8 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -58,25 +60,39 @@ public class DataPopulator {
 
     public static void populateAll(boolean reset) throws SQLException {
         DatabaseHelper.initializeDatabase();
-        LocalDate today = LocalDate.now();
-        Random rng = new Random(RANDOM_SEED);
-
         try (Connection conn = DatabaseHelper.getConnection()) {
             if (reset) {
                 resetSyntheticData(conn);
             }
-
-            int insertedUsers = insertSyntheticMembers(conn, today);
-            int insertedBooks = insertSyntheticBooks(conn, today);
-            List<MemberRef> activeMembers = loadActiveMembers(conn);
-            int insertedVisits = insertSyntheticVisits(conn, activeMembers, today, rng);
-            int insertedBookings = insertSyntheticBookings(conn, activeMembers, today, rng);
-
-            System.out.printf(
-                    "Inserted: %d users, %d books, %d visits, %d room_bookings.%n",
-                    insertedUsers, insertedBooks, insertedVisits, insertedBookings
-            );
+            populateForDate(conn, LocalDate.now(), false);
         }
+    }
+
+    /**
+     * Called automatically during application startup so that daily, monthly,
+     * yearly, and all-time reports always have non-empty synthetic data regardless
+     * of the current calendar date.
+     */
+    public static void ensureStartupSyntheticData() throws SQLException {
+        try (Connection conn = DatabaseHelper.getConnection()) {
+            populateForDate(conn, LocalDate.now(), true);
+        }
+    }
+
+    static void populateForDate(Connection conn, LocalDate today, boolean recordLiveVisit) throws SQLException {
+        Random rng = new Random(RANDOM_SEED);
+        int insertedUsers = insertSyntheticMembers(conn, today);
+        insertedUsers += ensureDailyMembers(conn, today);
+        int insertedBooks = insertSyntheticBooks(conn, today);
+        insertedBooks += ensureDailyBooks(conn, today);
+        List<MemberRef> activeMembers = loadActiveMembers(conn);
+        int insertedVisits = insertSyntheticVisits(conn, activeMembers, today, rng, recordLiveVisit);
+        int insertedBookings = insertSyntheticBookings(conn, activeMembers, today, rng);
+
+        System.out.printf(
+                "Synthetic data ready (%s): +%d users, +%d books, +%d visits, +%d room_bookings.%n",
+                today, insertedUsers, insertedBooks, insertedVisits, insertedBookings
+        );
     }
 
     private static void resetSyntheticData(Connection conn) throws SQLException {
@@ -155,6 +171,135 @@ public class DataPopulator {
         return count;
     }
 
+    private static int ensureDailyMembers(Connection conn, LocalDate today) throws SQLException {
+        int existingToday = 0;
+        String countSql = "SELECT COUNT(*) FROM users WHERE role = 'Member' AND DATE(created_at) = ?";
+        try (PreparedStatement ps = conn.prepareStatement(countSql)) {
+            ps.setDate(1, Date.valueOf(today));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    existingToday = rs.getInt(1);
+                }
+            }
+        }
+        if (existingToday >= 2) {
+            return 0;
+        }
+
+        int nextMemberNum = 2001;
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "SELECT COALESCE(MAX(CAST(SUBSTRING(member_code, 5) AS UNSIGNED)), 2000) " +
+                     "FROM users WHERE member_code REGEXP '^MEM-[0-9]+$'")) {
+            if (rs.next()) {
+                nextMemberNum = Math.max(2001, rs.getInt(1) + 1);
+            }
+        }
+
+        String[] names = {
+                "Raka Pratama", "Nisa Permata", "Bayu Nugraha", "Sari Melati",
+                "Teguh Santoso", "Wulan Safitri", "Rizky Fadillah", "Intan Kusuma",
+                "Galih Permana", "Vina Oktaviani", "Daffa Hidayat", "Nadia Azhari"
+        };
+        String[] categories = {"Mahasiswa", "Peneliti", "Wartawan", "Akademisi", "Umum"};
+        String passwordHash = UserService.hashPassword("member123");
+        String dateTag = today.format(DateTimeFormatter.BASIC_ISO_DATE);
+
+        String insertSql = "INSERT IGNORE INTO users " +
+                "(username, password_hash, full_name, email, phone, role, status, address, member_code, visitor_category, created_at) " +
+                "VALUES (?, ?, ?, ?, ?, 'Member', 'Active', ?, ?, ?, ?)";
+
+        int needed = 2 - existingToday;
+        int inserted = 0;
+        try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+            for (int i = 0; i < needed; i++) {
+                int idx = existingToday + i + 1;
+                String fullName = names[(today.getDayOfYear() + i) % names.length];
+                String username = "anggota_" + dateTag + "_" + idx;
+                String email = "anggota." + dateTag + "." + idx + "@example.com";
+                String phone = String.format("0812%08d", (today.getDayOfYear() * 100 + idx) % 100_000_000);
+                String memberCode = String.format("MEM-%04d", nextMemberNum + i);
+                String category = categories[(today.getDayOfYear() + i) % categories.length];
+
+                ps.setString(1, username);
+                ps.setString(2, passwordHash);
+                ps.setString(3, fullName);
+                ps.setString(4, email);
+                ps.setString(5, phone);
+                ps.setString(6, "Jl. Kebebasan No. " + (10 + idx) + ", Jakarta");
+                ps.setString(7, memberCode);
+                ps.setString(8, category);
+                ps.setTimestamp(9, Timestamp.valueOf(LocalDateTime.of(today, LocalTime.of(8 + i, 15))));
+                inserted += ps.executeUpdate();
+            }
+        }
+        return inserted;
+    }
+
+    private static int ensureDailyBooks(Connection conn, LocalDate today) throws SQLException {
+        int existingToday = 0;
+        String countSql = "SELECT COUNT(*) FROM books WHERE DATE(created_at) = ?";
+        try (PreparedStatement ps = conn.prepareStatement(countSql)) {
+            ps.setDate(1, Date.valueOf(today));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    existingToday = rs.getInt(1);
+                }
+            }
+        }
+        if (existingToday >= 2) {
+            return 0;
+        }
+
+        Set<String> existingTitles = new HashSet<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT LOWER(title) FROM books")) {
+            while (rs.next()) {
+                existingTitles.add(rs.getString(1));
+            }
+        }
+
+        BookSeed[] pool = {
+                new BookSeed("Etika Protestan dan Semangat Kapitalisme", "Max Weber", "SOC-002", "Narasi", "Indonesia", "978-979-168-501-6", "306.6", "Kedua", 3, 2, today),
+                new BookSeed("Republik", "Plato", "PHI-004", "Basabasi", "Indonesia", "978-602-6651-82-2", "321.07", "Pertama", 4, 3, today),
+                new BookSeed("Sejarah Filsafat Barat", "Bertrand Russell", "PHI-005", "Pustaka Pelajar", "Indonesia", "978-979-9483-91-1", "190", "Ketiga", 2, 2, today),
+                new BookSeed("Pengantar Ilmu Politik", "Miriam Budiardjo", "POL-004", "Gramedia Pustaka Utama", "Indonesia", "978-979-22-3608-8", "320", "Revisi", 5, 4, today),
+                new BookSeed("Arsitektur Perangkat Lunak Modern", "Martin Fowler", "COMP-004", "Addison-Wesley", "English", "978-0321815736", "005.12", "First", 2, 1, today),
+                new BookSeed("Jalan Demokrasi Indonesia", "Hendra Wijaya", "POL-005", "Freedom Press", "Indonesia", "978-602-9910-12-4", "320.9598", "Pertama", 3, 0, today)
+        };
+
+        String insertSql = "INSERT INTO books " +
+                "(title, author, call_number, publisher, language, isbn, classification, edition, total_copies, available_copies, created_at) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        int needed = 2 - existingToday;
+        int inserted = 0;
+        String dateTag = today.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+        try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+            for (int i = 0; i < needed; i++) {
+                BookSeed b = pool[(today.getDayOfYear() + i) % pool.length];
+                String title = b.title();
+                if (existingTitles.contains(title.toLowerCase())) {
+                    title = title + " (" + dateTag + " #" + (existingToday + i + 1) + ")";
+                }
+                ps.setString(1, title);
+                ps.setString(2, b.author());
+                ps.setString(3, b.callNumber());
+                ps.setString(4, b.publisher());
+                ps.setString(5, b.language());
+                ps.setString(6, b.isbn());
+                ps.setString(7, b.classification());
+                ps.setString(8, b.edition());
+                ps.setInt(9, b.totalCopies());
+                ps.setInt(10, b.availableCopies());
+                ps.setTimestamp(11, Timestamp.valueOf(LocalDateTime.of(today, LocalTime.of(9, 10 + i))));
+                inserted += ps.executeUpdate();
+                existingTitles.add(title.toLowerCase());
+            }
+        }
+        return inserted;
+    }
+
     private static List<MemberRef> loadActiveMembers(Connection conn) throws SQLException {
         List<MemberRef> list = new ArrayList<>();
         String sql = "SELECT user_id, member_code, visitor_category FROM users " +
@@ -172,16 +317,22 @@ public class DataPopulator {
     }
 
     private static int insertSyntheticVisits(
-            Connection conn, List<MemberRef> members, LocalDate today, Random rng) throws SQLException {
+            Connection conn, List<MemberRef> members, LocalDate today, Random rng, boolean recordLiveVisit) throws SQLException {
         if (members.isEmpty()) {
             return 0;
         }
 
         Set<String> existingKeys = new HashSet<>();
+        Map<LocalDate, Integer> countByDate = new HashMap<>();
+        Map<String, Integer> countByYearMonth = new HashMap<>();
         try (Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery("SELECT user_id, visit_date, check_in_time FROM visits")) {
             while (rs.next()) {
-                existingKeys.add(rs.getInt(1) + "|" + rs.getDate(2) + "|" + rs.getTime(3));
+                Date sqlDate = rs.getDate(2);
+                LocalDate ld = sqlDate.toLocalDate();
+                existingKeys.add(rs.getInt(1) + "|" + sqlDate + "|" + rs.getTime(3));
+                countByDate.merge(ld, 1, Integer::sum);
+                countByYearMonth.merge(ld.getYear() + "-" + ld.getMonthValue(), 1, Integer::sum);
             }
         }
 
@@ -190,17 +341,29 @@ public class DataPopulator {
         int count = 0;
 
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            // 1. Today: 14 visits across all categories
-            for (int i = 0; i < 14; i++) {
-                MemberRef m = members.get((i * 3 + rng.nextInt(members.size())) % members.size());
+            // 0. Always record one fresh live check-in on startup so new launches always generate activity
+            if (recordLiveVisit) {
+                LocalTime nowTime = LocalTime.now().truncatedTo(ChronoUnit.SECONDS);
+                int idx = Math.floorMod((int) (System.currentTimeMillis() / 1000L), members.size());
+                MemberRef liveMember = members.get(idx);
+                count += addVisitIfAbsent(ps, existingKeys, liveMember, today, nowTime);
+            }
+
+            // 1. Today: ensure at least 14 visits across all categories
+            int existingToday = countByDate.getOrDefault(today, 0);
+            for (int i = existingToday; i < 14; i++) {
+                MemberRef m = members.get((i * 3 + today.getDayOfYear()) % members.size());
                 LocalTime t = LocalTime.of(8 + (i / 2), (i % 2 == 0) ? 15 : 40);
                 count += addVisitIfAbsent(ps, existingKeys, m, today, t);
             }
 
-            // 2. Earlier days in current month
+            // 2. Earlier days in current month (only if that day has no visits yet)
             LocalDate monthStart = today.withDayOfMonth(1);
             for (LocalDate d = monthStart; d.isBefore(today); d = d.plusDays(1)) {
                 int dailyVisits = 2 + rng.nextInt(3);
+                if (countByDate.getOrDefault(d, 0) > 0) {
+                    continue;
+                }
                 for (int i = 0; i < dailyVisits; i++) {
                     MemberRef m = members.get(rng.nextInt(members.size()));
                     LocalTime t = LocalTime.of(9 + rng.nextInt(8), rng.nextInt(60));
@@ -211,6 +374,9 @@ public class DataPopulator {
             // 3. Earlier months in current year (Jan .. month-1)
             for (int month = 1; month < today.getMonthValue(); month++) {
                 int monthVisits = 10 + rng.nextInt(5);
+                if (countByYearMonth.getOrDefault(today.getYear() + "-" + month, 0) >= monthVisits) {
+                    continue;
+                }
                 for (int i = 0; i < monthVisits; i++) {
                     int maxDay = LocalDate.of(today.getYear(), month, 1).lengthOfMonth();
                     LocalDate d = LocalDate.of(today.getYear(), month, 1 + rng.nextInt(maxDay));
@@ -225,6 +391,9 @@ public class DataPopulator {
                 int yr = today.getYear() - yearOffset;
                 int perMonth = yearOffset == 1 ? 7 : 5;
                 for (int month = 1; month <= 12; month++) {
+                    if (countByYearMonth.getOrDefault(yr + "-" + month, 0) >= perMonth) {
+                        continue;
+                    }
                     int maxDay = LocalDate.of(yr, month, 1).lengthOfMonth();
                     for (int i = 0; i < perMonth; i++) {
                         LocalDate d = LocalDate.of(yr, month, 1 + rng.nextInt(maxDay));
