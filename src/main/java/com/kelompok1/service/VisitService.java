@@ -3,6 +3,7 @@ package com.kelompok1.service;
 import com.kelompok1.config.DatabaseHelper;
 import com.kelompok1.model.User;
 import com.kelompok1.model.Visit;
+import com.kelompok1.report.ReportPeriod;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -262,17 +263,40 @@ public class VisitService {
      * pre-populated with all 5 standard categories in consistent order.
      */
     public Map<String, Integer> getMonthlyCategoryBreakdown(int month, int year) {
+        return getCategoryBreakdown(ReportPeriod.forMonth(month, year));
+    }
+
+    /**
+     * Returns visit counts per category for the given report period (All, Day, Month, or Year),
+     * pre-populated with all 5 standard categories in consistent order.
+     */
+    public Map<String, Integer> getCategoryBreakdown(ReportPeriod period) {
+        ReportPeriod effective = period != null ? period : ReportPeriod.all();
         Map<String, Integer> breakdown = new LinkedHashMap<>();
         for (String cat : User.VISITOR_CATEGORIES) {
             breakdown.put(cat, 0);
         }
-        String sql = "SELECT visitor_category, COUNT(*) AS cnt FROM visits " +
-                     "WHERE MONTH(visit_date) = ? AND YEAR(visit_date) = ? " +
-                     "GROUP BY visitor_category ORDER BY cnt DESC";
+
+        StringBuilder sql = new StringBuilder("SELECT visitor_category, COUNT(*) AS cnt FROM visits ");
+        switch (effective.getType()) {
+            case DAY -> sql.append("WHERE visit_date = ? ");
+            case MONTH -> sql.append("WHERE MONTH(visit_date) = ? AND YEAR(visit_date) = ? ");
+            case YEAR -> sql.append("WHERE YEAR(visit_date) = ? ");
+            case ALL -> { /* no date filter */ }
+        }
+        sql.append("GROUP BY visitor_category ORDER BY cnt DESC");
+
         try (Connection conn = DatabaseHelper.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, month);
-            pstmt.setInt(2, year);
+             PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
+            switch (effective.getType()) {
+                case DAY -> pstmt.setDate(1, Date.valueOf(effective.getDate()));
+                case MONTH -> {
+                    pstmt.setInt(1, effective.getMonth());
+                    pstmt.setInt(2, effective.getYear());
+                }
+                case YEAR -> pstmt.setInt(1, effective.getYear());
+                case ALL -> { /* no parameters */ }
+            }
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     String cat = rs.getString("visitor_category");

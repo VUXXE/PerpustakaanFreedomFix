@@ -2,6 +2,7 @@ package com.kelompok1;
 
 import com.kelompok1.model.RoomBooking;
 import com.kelompok1.model.User;
+import com.kelompok1.report.ReportPeriod;
 import com.kelompok1.service.RoomBookingService;
 import com.kelompok1.service.UserService;
 import com.kelompok1.service.VisitService;
@@ -87,6 +88,46 @@ class AppLogicTest {
                 assertNotNull(report, path + " should compile");
             }
         }
+    }
+
+    @Test
+    void reportPeriodFiltersBuildExpectedParamsAndFilenames() {
+        ReportPeriod all = ReportPeriod.all();
+        assertEquals("Semua Waktu", all.getDisplayLabel());
+        assertEquals("laporan_buku_semua.pdf", all.buildPdfFileName("laporan_buku"));
+
+        ReportPeriod day = ReportPeriod.forDay(LocalDate.of(2026, 12, 7));
+        assertEquals("07 Desember 2026", day.getDisplayLabel());
+        assertEquals("laporan_kunjungan_2026_12_07.pdf", day.buildPdfFileName("laporan_kunjungan"));
+
+        ReportPeriod month = ReportPeriod.forMonth(3, 2026);
+        assertEquals("Maret 2026", month.getDisplayLabel());
+        assertEquals("laporan_anggota_2026_03.pdf", month.buildPdfFileName("laporan_anggota"));
+
+        ReportPeriod year = ReportPeriod.forYear(2026);
+        assertEquals("Tahun 2026", year.getDisplayLabel());
+        assertEquals("laporan_ruang_diskusi_2026.pdf", year.buildPdfFileName("laporan_ruang_diskusi"));
+
+        java.util.Map<String, Object> params = new java.util.HashMap<>();
+        day.applyParameters(params);
+        assertEquals("DAY", params.get("period_type"));
+        assertEquals("2026-12-07", params.get("report_date"));
+        assertEquals("07 Desember 2026", params.get("period_label"));
+
+        ReportPeriod roundTripDay = ReportPeriod.fromParameters(params);
+        assertEquals(ReportPeriod.Type.DAY, roundTripDay.getType());
+        assertEquals(LocalDate.of(2026, 12, 7), roundTripDay.getDate());
+
+        params.clear();
+        year.applyParameters(params);
+        ReportPeriod roundTripYear = ReportPeriod.fromParameters(params);
+        assertEquals(ReportPeriod.Type.YEAR, roundTripYear.getType());
+        assertEquals(2026, roundTripYear.getYear());
+
+        params.clear();
+        all.applyParameters(params);
+        ReportPeriod roundTripAll = ReportPeriod.fromParameters(params);
+        assertEquals(ReportPeriod.Type.ALL, roundTripAll.getType());
     }
 
     @Test

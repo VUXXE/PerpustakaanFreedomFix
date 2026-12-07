@@ -16,6 +16,21 @@
     <parameter name="status_filter" class="java.lang.String">
         <defaultValueExpression><![CDATA["All"]]></defaultValueExpression>
     </parameter>
+    <parameter name="period_type" class="java.lang.String">
+        <defaultValueExpression><![CDATA["ALL"]]></defaultValueExpression>
+    </parameter>
+    <parameter name="report_date" class="java.lang.String">
+        <defaultValueExpression><![CDATA["2026-01-01"]]></defaultValueExpression>
+    </parameter>
+    <parameter name="report_month" class="java.lang.Integer">
+        <defaultValueExpression><![CDATA[1]]></defaultValueExpression>
+    </parameter>
+    <parameter name="report_year" class="java.lang.Integer">
+        <defaultValueExpression><![CDATA[2026]]></defaultValueExpression>
+    </parameter>
+    <parameter name="period_label" class="java.lang.String">
+        <defaultValueExpression><![CDATA["Semua Waktu"]]></defaultValueExpression>
+    </parameter>
 
     <queryString>
         <![CDATA[
@@ -24,6 +39,12 @@
         WHERE
             ($P{role_filter} = 'All' OR role = $P{role_filter})
             AND ($P{status_filter} = 'All' OR status = $P{status_filter})
+            AND (
+                $P{period_type} = 'ALL'
+                OR ($P{period_type} = 'DAY' AND DATE(created_at) = CAST($P{report_date} AS DATE))
+                OR ($P{period_type} = 'MONTH' AND MONTH(created_at) = $P{report_month} AND YEAR(created_at) = $P{report_year})
+                OR ($P{period_type} = 'YEAR' AND YEAR(created_at) = $P{report_year})
+            )
         ORDER BY user_id
         ]]>
     </queryString>
@@ -52,20 +73,25 @@
                 <imageExpression><![CDATA[$P{logoPath}]]></imageExpression>
             </image>
             <staticText>
-                <reportElement x="75" y="10" width="320" height="30" forecolor="#FFFFFF"/>
-                <textElement verticalAlignment="Middle"><font size="20" isBold="true"/></textElement>
+                <reportElement x="75" y="8" width="465" height="26" forecolor="#FFFFFF"/>
+                <textElement verticalAlignment="Middle"><font size="18" isBold="true"/></textElement>
                 <text><![CDATA[LAPORAN DIREKTORI ANGGOTA]]></text>
             </staticText>
             <staticText>
-                <reportElement x="75" y="40" width="320" height="20" forecolor="#ECEEF0"/>
-                <textElement verticalAlignment="Top"><font size="10" isItalic="true"/></textElement>
+                <reportElement x="75" y="36" width="220" height="16" forecolor="#ECEEF0"/>
+                <textElement verticalAlignment="Top"><font size="9" isItalic="true"/></textElement>
                 <text><![CDATA[Sistem Aplikasi Administrasi Perpustakaan Freedom]]></text>
             </staticText>
 
             <textField>
-                <reportElement x="350" y="40" width="185" height="20" forecolor="#FFFFFF"/>
-                <textElement textAlignment="Right" verticalAlignment="Top"><font size="10" isBold="true"/></textElement>
+                <reportElement x="295" y="34" width="245" height="16" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Right" verticalAlignment="Top"><font size="9" isBold="true"/></textElement>
                 <textFieldExpression><![CDATA["Peran: " + ($P{role_filter}.equals("All") ? "Semua" : $P{role_filter}) + " | Status: " + ($P{status_filter}.equals("All") ? "Semua" : ($P{status_filter}.equals("Active") ? "Aktif" : "Ditangguhkan"))]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="295" y="50" width="245" height="16" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Right" verticalAlignment="Top"><font size="9" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Periode: " + $P{period_label}]]></textFieldExpression>
             </textField>
         </band>
     </title>
