@@ -99,38 +99,38 @@
     <columnHeader>
         <band height="28" splitType="Stretch">
             <staticText>
-                <reportElement mode="Opaque" x="0" y="0" width="74" height="28" backcolor="#FFF1F2"/>
-                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <reportElement mode="Opaque" x="0" y="0" width="74" height="28" forecolor="#000000" backcolor="#F3F4F6"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.8" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Kode Anggota]]></text>
             </staticText>
             <staticText>
-                <reportElement mode="Opaque" x="74" y="0" width="120" height="28" backcolor="#FFF1F2"/>
-                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <reportElement mode="Opaque" x="74" y="0" width="120" height="28" forecolor="#000000" backcolor="#F3F4F6"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.8" lineColor="#000000"/></box>
                 <textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Nama Lengkap]]></text>
             </staticText>
             <staticText>
-                <reportElement mode="Opaque" x="194" y="0" width="144" height="28" backcolor="#FFF1F2"/>
-                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <reportElement mode="Opaque" x="194" y="0" width="144" height="28" forecolor="#000000" backcolor="#F3F4F6"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.8" lineColor="#000000"/></box>
                 <textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Email]]></text>
             </staticText>
             <staticText>
-                <reportElement mode="Opaque" x="338" y="0" width="84" height="28" backcolor="#FFF1F2"/>
-                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <reportElement mode="Opaque" x="338" y="0" width="84" height="28" forecolor="#000000" backcolor="#F3F4F6"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.8" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Telepon]]></text>
             </staticText>
             <staticText>
-                <reportElement mode="Opaque" x="422" y="0" width="55" height="28" backcolor="#FFF1F2"/>
-                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <reportElement mode="Opaque" x="422" y="0" width="55" height="28" forecolor="#000000" backcolor="#F3F4F6"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.8" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Peran]]></text>
             </staticText>
             <staticText>
-                <reportElement mode="Opaque" x="477" y="0" width="78" height="28" backcolor="#FFF1F2"/>
-                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <reportElement mode="Opaque" x="477" y="0" width="78" height="28" forecolor="#000000" backcolor="#F3F4F6"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.8" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Status]]></text>
             </staticText>
@@ -140,38 +140,38 @@
     <detail>
         <band height="22" splitType="Prevent">
             <textField>
-                <reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="74" height="22"/>
-                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="74" height="22" forecolor="#000000"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.6" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8.5"/></textElement>
                 <textFieldExpression><![CDATA[$F{member_code} == null ? "" : $F{member_code}]]></textFieldExpression>
             </textField>
             <textField textAdjust="StretchHeight">
-                <reportElement stretchType="RelativeToBandHeight" x="74" y="0" width="120" height="22"/>
-                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <reportElement stretchType="RelativeToBandHeight" x="74" y="0" width="120" height="22" forecolor="#000000"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.6" lineColor="#000000"/></box>
                 <textElement verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{full_name}]]></textFieldExpression>
             </textField>
             <textField textAdjust="StretchHeight">
-                <reportElement stretchType="RelativeToBandHeight" x="194" y="0" width="144" height="22"/>
-                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <reportElement stretchType="RelativeToBandHeight" x="194" y="0" width="144" height="22" forecolor="#000000"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.6" lineColor="#000000"/></box>
                 <textElement verticalAlignment="Middle"><font size="8.5"/></textElement>
                 <textFieldExpression><![CDATA[$F{email} == null || $F{email}.isEmpty() ? "-" : $F{email}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement stretchType="RelativeToBandHeight" x="338" y="0" width="84" height="22"/>
-                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <reportElement stretchType="RelativeToBandHeight" x="338" y="0" width="84" height="22" forecolor="#000000"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.6" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8.5"/></textElement>
                 <textFieldExpression><![CDATA[$F{phone} == null || $F{phone}.isEmpty() ? "-" : $F{phone}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement stretchType="RelativeToBandHeight" x="422" y="0" width="55" height="22"/>
-                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <reportElement stretchType="RelativeToBandHeight" x="422" y="0" width="55" height="22" forecolor="#000000"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.6" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{role}.equals("Admin") ? "Admin" : "Anggota"]]></textFieldExpression>
             </textField>
             <textField textAdjust="StretchHeight">
-                <reportElement stretchType="RelativeToBandHeight" x="477" y="0" width="78" height="22"/>
-                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <reportElement stretchType="RelativeToBandHeight" x="477" y="0" width="78" height="22" forecolor="#000000"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.6" lineColor="#000000"/></box>
                 <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{status}.equals("Active") ? "Aktif" : "Ditangguhkan"]]></textFieldExpression>
             </textField>
