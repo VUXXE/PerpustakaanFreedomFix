@@ -65,12 +65,12 @@ public class MemberDashboard extends JFrame {
         cardLayout = new CardLayout();
         mainContentPanel = new JPanel(cardLayout);
         mainContentPanel.setBackground(DesignSystem.SURFACE);
-        mainContentPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 16, 16));
+        mainContentPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
 
         // Initialize Panels
-        homePanel = new MemberHomePanel(loggedInUser, () -> {
-            sidebar.setSelectedTab("IdCard");
-            onTabSelected("IdCard");
+        homePanel = new MemberHomePanel(loggedInUser, tabName -> {
+            sidebar.setSelectedTab(tabName);
+            onTabSelected(tabName);
         });
         catalogPanel = new SearchCatalogPanel();
         roomPanel = new MemberRoomBookingPanel(loggedInUser);
@@ -213,7 +213,8 @@ public class MemberDashboard extends JFrame {
             btnLogout.putClientProperty(FlatClientProperties.STYLE,
                 "arc: 12; " +
                 "margin: 8, 16, 8, 16; " +
-                "hoverBackground: #f1f3f4; " +
+                "borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; " +
+                "hoverBackground: #eef0f3; " +
                 "font: +0"
             );
             btnLogout.addActionListener(e -> {
@@ -338,9 +339,10 @@ public class MemberDashboard extends JFrame {
                 putClientProperty(FlatClientProperties.STYLE,
                     "arc: 12; " +
                     "margin: 8, 16, 8, 16; " +
-                    "selectedBackground: #ba1a1a; " + // Vibrant red instead of blue
+                    "borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; " +
+                    "selectedBackground: #86000d; " +
                     "selectedForeground: #ffffff; " +
-                    "hoverBackground: #f1f3f4; " +
+                    "hoverBackground: #eef0f3; " +
                     "font: +0"
                 );
             }
@@ -350,7 +352,7 @@ public class MemberDashboard extends JFrame {
                 if (isSelected()) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(new Color(0xba1a1a)); // Vibrant red
+                    g2.setColor(DesignSystem.PRIMARY);
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
                     g2.dispose();
                     setForeground(Color.WHITE);
@@ -419,214 +421,676 @@ public class MemberDashboard extends JFrame {
 
     public static class MemberHomePanel extends JPanel {
         private final User user;
-        private final Runnable openIdCardTabAction;
-        private JLabel homeCardPreviewLabel;
-        private JButton btnZoom;
-        private JButton btnSavePng;
-        private java.awt.image.BufferedImage cachedCardImage;
+        private final java.util.function.Consumer<String> navigateTabAction;
+        private final BookService bookService = new BookService();
+        private final com.kelompok1.service.RoomBookingService roomBookingService = new com.kelompok1.service.RoomBookingService();
+
+        private JLabel homeQrLabel;
+        private JLabel lblQrHint;
+        private JButton btnCopyCode;
+        private Timer copyFeedbackTimer;
+
+        private JLabel lblCatalogSummary;
+        private JLabel lblRoomStatus;
+        private JLabel lblRoomDetail;
+        private JLabel lblBookingSummary;
+        private JLabel lblBookingSub;
+        private JPanel bookingsContentPanel;
 
         public MemberHomePanel(User user) {
-            this(user, null);
+            this(user, (java.util.function.Consumer<String>) null);
         }
 
         public MemberHomePanel(User user, Runnable openIdCardTabAction) {
+            this(user, tabName -> {
+                if ("IdCard".equals(tabName) && openIdCardTabAction != null) {
+                    openIdCardTabAction.run();
+                }
+            });
+        }
+
+        public MemberHomePanel(User user, java.util.function.Consumer<String> navigateTabAction) {
             this.user = user;
-            this.openIdCardTabAction = openIdCardTabAction;
-            setLayout(new BorderLayout(0, 20));
+            this.navigateTabAction = navigateTabAction;
+            setLayout(new BorderLayout());
             setBackground(DesignSystem.SURFACE);
-            setBorder(BorderFactory.createEmptyBorder(20, 28, 20, 28));
 
             initComponents();
             refreshData();
         }
 
         private void initComponents() {
-            // Welcome Banner
-            JPanel welcomePanel = new JPanel(new BorderLayout(16, 0));
-            welcomePanel.setOpaque(true);
-            welcomePanel.setBackground(DesignSystem.PRIMARY);
-            welcomePanel.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
-            welcomePanel.setBorder(BorderFactory.createEmptyBorder(22, 28, 22, 28));
+            JPanel dashPanel = new ScrollablePanel();
+            dashPanel.setLayout(new BoxLayout(dashPanel, BoxLayout.Y_AXIS));
+            dashPanel.setBackground(DesignSystem.SURFACE);
+            dashPanel.setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
+
+            // 1. Hero Welcome Banner + Integrated Quick QR Pass
+            JPanel welcomePanel = new JPanel(new BorderLayout(24, 0)) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(DesignSystem.PRIMARY);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+
+                @Override
+                public Dimension getMaximumSize() {
+                    return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                }
+            };
+            welcomePanel.setOpaque(false);
+            welcomePanel.setBorder(BorderFactory.createEmptyBorder(20, 26, 20, 24));
+            welcomePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             JPanel welcomeTextPanel = new JPanel();
             welcomeTextPanel.setLayout(new BoxLayout(welcomeTextPanel, BoxLayout.Y_AXIS));
             welcomeTextPanel.setOpaque(false);
 
-            JLabel lblGreeting = new JLabel("Halo, " + user.getFullName() + "!");
-            lblGreeting.setFont(DesignSystem.displayFont(26f, Font.BOLD));
+            String displayName = user != null && user.getFullName() != null && !user.getFullName().isBlank()
+                    ? user.getFullName() : "Anggota";
+            JLabel lblGreeting = new JLabel("Halo, " + displayName + "!");
+            lblGreeting.setFont(DesignSystem.displayFont(24f, Font.BOLD));
             lblGreeting.setForeground(Color.WHITE);
             lblGreeting.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            String memberCode = user.getMemberCode() != null ? user.getMemberCode() : "-";
-            String statusText = "Active".equalsIgnoreCase(user.getStatus()) ? "Aktif" : "Ditangguhkan";
-            JLabel lblSubGreeting = new JLabel("Kode Anggota: " + memberCode + "  •  Status Akun: " + statusText);
-            lblSubGreeting.setFont(DesignSystem.bodyFont(13.5f, Font.PLAIN));
-            lblSubGreeting.setForeground(new Color(255, 255, 255, 220));
+            String memberCode = user != null && user.getMemberCode() != null && !user.getMemberCode().isBlank()
+                    ? user.getMemberCode().trim() : "-";
+            String category = user != null && user.getVisitorCategory() != null && !user.getVisitorCategory().isBlank()
+                    ? user.getVisitorCategory() : "Umum";
+            String statusText = user != null && "Active".equalsIgnoreCase(user.getStatus()) ? "Aktif" : "Ditangguhkan";
+            JLabel lblSubGreeting = new JLabel("Kode Anggota: " + memberCode + "  •  Kategori: " + category + "  •  Status Akun: " + statusText);
+            lblSubGreeting.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
+            lblSubGreeting.setForeground(new Color(255, 255, 255, 225));
             lblSubGreeting.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JPanel heroActions = new JPanel();
+            heroActions.setLayout(new BoxLayout(heroActions, BoxLayout.X_AXIS));
+            heroActions.setOpaque(false);
+            heroActions.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JButton btnRoomQuick = new JButton("Reservasi Ruang");
+            btnRoomQuick.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
+            btnRoomQuick.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            btnRoomQuick.putClientProperty(FlatClientProperties.STYLE,
+                    "background: #ffffff; foreground: #86000d; borderWidth: 0; " +
+                    "focusWidth: 0; innerFocusWidth: 0; arc: 8; margin: 8, 16, 8, 16; font: bold");
+            btnRoomQuick.addActionListener(e -> navigateTo("Room", null));
+
+            JButton btnCatalogQuick = new JButton("Katalog Buku");
+            btnCatalogQuick.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
+            btnCatalogQuick.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            btnCatalogQuick.putClientProperty(FlatClientProperties.STYLE,
+                    "background: #9e1b26; foreground: #ffffff; borderColor: #d48289; borderWidth: 1; " +
+                    "focusWidth: 0; innerFocusWidth: 0; arc: 8; margin: 8, 16, 8, 16; font: bold");
+            btnCatalogQuick.addActionListener(e -> navigateTo("Catalog", null));
+
+            btnCopyCode = new JButton("Salin Kode");
+            btnCopyCode.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
+            btnCopyCode.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            btnCopyCode.putClientProperty(FlatClientProperties.STYLE,
+                    "background: #70000b; foreground: #ffffff; borderColor: #b85d65; borderWidth: 1; " +
+                    "focusWidth: 0; innerFocusWidth: 0; arc: 8; margin: 8, 14, 8, 14; font: bold");
+            btnCopyCode.addActionListener(e -> copyMemberCodeInline());
+
+            heroActions.add(btnRoomQuick);
+            heroActions.add(Box.createHorizontalStrut(10));
+            heroActions.add(btnCatalogQuick);
+            heroActions.add(Box.createHorizontalStrut(10));
+            heroActions.add(btnCopyCode);
 
             welcomeTextPanel.add(lblGreeting);
             welcomeTextPanel.add(Box.createVerticalStrut(6));
             welcomeTextPanel.add(lblSubGreeting);
+            welcomeTextPanel.add(Box.createVerticalStrut(16));
+            welcomeTextPanel.add(heroActions);
 
-            JButton btnShowQr = new JButton("Buka ID Card");
-            btnShowQr.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
-            btnShowQr.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            btnShowQr.putClientProperty(FlatClientProperties.STYLE,
-                    "background: #ffffff; foreground: #86000d; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; arc: 10; margin: 10, 16, 10, 16; font: bold");
-            btnShowQr.addActionListener(e -> {
-                if (openIdCardTabAction != null) {
-                    openIdCardTabAction.run();
-                } else {
-                    QrCodeHelper.showMemberIdCardDialog(this, user);
+            JPanel welcomeTextWrap = new JPanel(new GridBagLayout());
+            welcomeTextWrap.setOpaque(false);
+            GridBagConstraints tgbc = new GridBagConstraints();
+            tgbc.gridx = 0;
+            tgbc.gridy = 0;
+            tgbc.weightx = 1.0;
+            tgbc.anchor = GridBagConstraints.WEST;
+            tgbc.fill = GridBagConstraints.HORIZONTAL;
+            welcomeTextWrap.add(welcomeTextPanel, tgbc);
+
+            // Compact Quick QR Check-In Pass integrated on the right of the Hero
+            JPanel qrPassBox = new JPanel();
+            qrPassBox.setLayout(new BoxLayout(qrPassBox, BoxLayout.Y_AXIS));
+            qrPassBox.setOpaque(false);
+
+            JPanel qrWhiteTile = new JPanel(new BorderLayout()) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(Color.WHITE);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+            };
+            qrWhiteTile.setOpaque(false);
+            qrWhiteTile.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+            qrWhiteTile.setPreferredSize(new Dimension(100, 100));
+            qrWhiteTile.setMinimumSize(new Dimension(100, 100));
+            qrWhiteTile.setMaximumSize(new Dimension(100, 100));
+            qrWhiteTile.setAlignmentX(Component.CENTER_ALIGNMENT);
+            qrWhiteTile.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            qrWhiteTile.setToolTipText("Klik untuk memperbesar & menyimpan ID Card Digital");
+            qrWhiteTile.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    QrCodeHelper.showMemberIdCardDialog(MemberHomePanel.this, user);
                 }
             });
 
-            JPanel qrBtnWrapper = new JPanel(new GridBagLayout());
-            qrBtnWrapper.setOpaque(false);
-            qrBtnWrapper.add(btnShowQr);
+            homeQrLabel = new JLabel("QR", SwingConstants.CENTER);
+            homeQrLabel.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+            homeQrLabel.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            qrWhiteTile.add(homeQrLabel, BorderLayout.CENTER);
 
-            welcomePanel.add(welcomeTextPanel, BorderLayout.CENTER);
-            welcomePanel.add(qrBtnWrapper, BorderLayout.EAST);
+            lblQrHint = new JLabel("Perbesar ID Card", SwingConstants.CENTER);
+            lblQrHint.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+            lblQrHint.setForeground(new Color(255, 255, 255, 225));
+            lblQrHint.setAlignmentX(Component.CENTER_ALIGNMENT);
+            lblQrHint.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            lblQrHint.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    QrCodeHelper.showMemberIdCardDialog(MemberHomePanel.this, user);
+                }
+            });
 
-            add(welcomePanel, BorderLayout.NORTH);
+            qrPassBox.add(qrWhiteTile);
+            qrPassBox.add(Box.createVerticalStrut(6));
+            qrPassBox.add(lblQrHint);
 
-            // Middle row: Embedded Digital ID Card on the left + Facility/Policy stat cards on the right
-            JPanel middleGrid = new JPanel(new GridBagLayout());
-            middleGrid.setOpaque(false);
-            GridBagConstraints mgbc = new GridBagConstraints();
-            mgbc.fill = GridBagConstraints.BOTH;
-            mgbc.gridy = 0;
-            mgbc.weighty = 1.0;
+            JPanel qrPassWrap = new JPanel(new GridBagLayout());
+            qrPassWrap.setOpaque(false);
+            qrPassWrap.add(qrPassBox);
 
-            JPanel idCardWidget = UIUtils.createCardPanel(new BorderLayout(0, 10));
-            idCardWidget.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+            welcomePanel.add(welcomeTextWrap, BorderLayout.CENTER);
+            welcomePanel.add(qrPassWrap, BorderLayout.EAST);
 
-            JPanel idCardHeader = new JPanel(new BorderLayout());
-            idCardHeader.setOpaque(false);
-            JLabel lblCardTitle = new JLabel("ID Card Digital");
-            lblCardTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +2");
-            lblCardTitle.setForeground(DesignSystem.ON_SURFACE);
-            JLabel lblCardSub = new JLabel("Tunjukkan QR untuk check-in & ruang diskusi");
-            lblCardSub.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
-            lblCardSub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-            JPanel idHeaderTexts = new JPanel();
-            idHeaderTexts.setLayout(new BoxLayout(idHeaderTexts, BoxLayout.Y_AXIS));
-            idHeaderTexts.setOpaque(false);
-            idHeaderTexts.add(lblCardTitle);
-            idHeaderTexts.add(lblCardSub);
-            idCardHeader.add(idHeaderTexts, BorderLayout.WEST);
+            dashPanel.add(welcomePanel);
+            dashPanel.add(Box.createVerticalStrut(18));
 
-            homeCardPreviewLabel = createClickableCardPreviewLabel(this, user, 12.5f);
+            // 2. Single Unified 3-Column Summary Bar (replaces 3 separate cards)
+            JPanel summaryBar = UIUtils.createCardPanel(new GridLayout(1, 3, 0, 0));
+            summaryBar.setBorder(BorderFactory.createEmptyBorder(14, 0, 14, 0));
+            summaryBar.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JPanel idActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-            idActions.setOpaque(false);
-            btnZoom = new JButton("Perbesar");
-            DesignSystem.applySecondaryButton(btnZoom);
-            btnZoom.addActionListener(e -> QrCodeHelper.showMemberIdCardDialog(this, user));
-            btnSavePng = new JButton("Simpan PNG");
-            DesignSystem.applyPrimaryButton(btnSavePng);
-            btnSavePng.addActionListener(e -> handleSaveIdCardPng(this, user, cachedCardImage));
-            idActions.add(btnZoom);
-            idActions.add(btnSavePng);
+            lblCatalogSummary = new JLabel("Open Access");
+            JPanel segCatalog = createSummarySegment(
+                    "KOLEKSI PERPUSTAKAAN",
+                    lblCatalogSummary,
+                    new JLabel("Baca di tempat • Bebas cari di katalog"),
+                    true
+            );
 
-            idCardWidget.add(idCardHeader, BorderLayout.NORTH);
-            idCardWidget.add(homeCardPreviewLabel, BorderLayout.CENTER);
-            idCardWidget.add(idActions, BorderLayout.SOUTH);
+            lblRoomStatus = new JLabel("08:00 - 18:00");
+            lblRoomDetail = new JLabel("Maks. 3 jam/sesi • Wi-Fi gratis");
+            JPanel segRoom = createSummarySegment(
+                    "RUANG DISKUSI (KAP. 8 ORANG)",
+                    lblRoomStatus,
+                    lblRoomDetail,
+                    true
+            );
 
-            mgbc.gridx = 0;
-            mgbc.weightx = 0.52;
-            mgbc.insets = new Insets(0, 0, 0, 16);
-            middleGrid.add(idCardWidget, mgbc);
+            lblBookingSummary = new JLabel("0 Reservasi Aktif");
+            lblBookingSub = new JLabel("Maks. 2 reservasi aktif per anggota");
+            JPanel segBookings = createSummarySegment(
+                    "RESERVASI RUANG SAYA",
+                    lblBookingSummary,
+                    lblBookingSub,
+                    false
+            );
 
-            // Right stacked stat cards
-            JPanel statsContainer = new JPanel(new GridLayout(2, 1, 0, 16));
-            statsContainer.setOpaque(false);
+            summaryBar.add(segCatalog);
+            summaryBar.add(segRoom);
+            summaryBar.add(segBookings);
 
-            // Card 1: Open Access Policy
-            JPanel cardOpenAccess = createStatCard("Layanan Perpustakaan (Open Access)", DesignSystem.PRIMARY);
-            JLabel lblPolicy = new JLabel("Baca di Tempat");
-            lblPolicy.setFont(DesignSystem.displayFont(22f, Font.BOLD));
-            lblPolicy.setForeground(DesignSystem.ON_SURFACE);
-            JLabel lblPolicySub = new JLabel("Tidak melayani peminjaman ke luar • Keanggotaan gratis seumur hidup");
-            lblPolicySub.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
-            lblPolicySub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-            cardOpenAccess.add(lblPolicy, BorderLayout.CENTER);
-            cardOpenAccess.add(lblPolicySub, BorderLayout.SOUTH);
-            statsContainer.add(cardOpenAccess);
-
-            // Card 2: Facilities
-            JPanel cardFacilities = createStatCard("Fasilitas Pengunjung", new Color(0x006619));
-            JLabel lblFac = new JLabel("Wi-Fi Gratis & Ruang Diskusi");
-            lblFac.setFont(DesignSystem.displayFont(22f, Font.BOLD));
-            lblFac.setForeground(DesignSystem.ON_SURFACE);
-            JLabel lblFacSub = new JLabel("Akses Wi-Fi gratis • Ruang diskusi berkapasitas 8 orang");
-            lblFacSub.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
-            lblFacSub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-            cardFacilities.add(lblFac, BorderLayout.CENTER);
-            cardFacilities.add(lblFacSub, BorderLayout.SOUTH);
-            statsContainer.add(cardFacilities);
-
-            mgbc.gridx = 1;
-            mgbc.weightx = 0.48;
-            mgbc.insets = new Insets(0, 0, 0, 0);
-            middleGrid.add(statsContainer, mgbc);
-
-            // Service Info Card
-            JPanel infoCard = UIUtils.createCardPanel(new BorderLayout(0, 10));
-            infoCard.setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
-
-            JLabel lblInfoTitle = new JLabel("Informasi Layanan & Ketentuan Pengunjung");
-            lblInfoTitle.putClientProperty(FlatClientProperties.STYLE, "font: bold +2");
-            infoCard.add(lblInfoTitle, BorderLayout.NORTH);
-
-            JPanel infoList = new JPanel();
-            infoList.setLayout(new BoxLayout(infoList, BoxLayout.Y_AXIS));
-            infoList.setOpaque(false);
-            String[] points = {
-                    "• Keanggotaan Gratis Seumur Hidup: Kartu anggota (ID Card Digital / QR) berlaku tanpa masa kedaluwarsa.",
-                    "• Scan Kedatangan: Tunjukkan QR pada ID Card Digital di layar Scan Pengunjung saat tiba di perpustakaan.",
-                    "• Murni Baca di Tempat (Open Access): Pengunjung bebas mencari dan membaca seluruh koleksi di area perpustakaan (tidak ada peminjaman ke luar).",
-                    "• Fasilitas Tersedia: Akses Wi-Fi gratis untuk seluruh pengunjung serta Ruang Diskusi berkapasitas ±8 orang untuk rapat atau diskusi kelompok."
+            JPanel summaryWrap = new JPanel(new BorderLayout()) {
+                @Override
+                public Dimension getMaximumSize() {
+                    return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                }
             };
-            for (String p : points) {
-                JLabel lbl = new JLabel("<html>" + p + "</html>");
-                lbl.setFont(DesignSystem.bodyFont(12.5f, Font.PLAIN));
-                lbl.setForeground(DesignSystem.ON_SURFACE);
-                lbl.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
-                infoList.add(lbl);
-            }
-            infoCard.add(infoList, BorderLayout.CENTER);
+            summaryWrap.setOpaque(false);
+            summaryWrap.setAlignmentX(Component.LEFT_ALIGNMENT);
+            summaryWrap.add(summaryBar, BorderLayout.CENTER);
 
-            JPanel centerPanel = new JPanel(new BorderLayout(0, 18));
-            centerPanel.setOpaque(false);
-            centerPanel.add(middleGrid, BorderLayout.CENTER);
-            centerPanel.add(infoCard, BorderLayout.SOUTH);
+            dashPanel.add(summaryWrap);
+            dashPanel.add(Box.createVerticalStrut(18));
 
-            add(centerPanel, BorderLayout.CENTER);
-        }
+            // 3. Member Room Bookings Card (flat hairline-divided rows inside)
+            JPanel bookingsCard = UIUtils.createCardPanel(new BorderLayout(0, 12));
+            bookingsCard.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
+            bookingsCard.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        private JPanel createStatCard(String title, Color accentColor) {
-            JPanel card = new JPanel(new BorderLayout(0, 8));
-            card.setBackground(DesignSystem.SURFACE_CONTAINER_LOW);
-            card.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
-            card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 4, 0, 0, accentColor),
-                BorderFactory.createEmptyBorder(16, 20, 16, 20)
+            JPanel bookingsHeader = new JPanel(new BorderLayout(8, 0));
+            bookingsHeader.setOpaque(false);
+            JPanel bookingsHeaderTexts = new JPanel();
+            bookingsHeaderTexts.setLayout(new BoxLayout(bookingsHeaderTexts, BoxLayout.Y_AXIS));
+            bookingsHeaderTexts.setOpaque(false);
+
+            JLabel lblBookingsTitle = new JLabel("Reservasi Ruang Diskusi");
+            lblBookingsTitle.setFont(DesignSystem.displayFont(15.5f, Font.BOLD));
+            lblBookingsTitle.setForeground(DesignSystem.ON_SURFACE);
+            JLabel lblBookingsSub = new JLabel("Jadwal aktif & riwayat reservasi terbaru Anda");
+            lblBookingsSub.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+            lblBookingsSub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            bookingsHeaderTexts.add(lblBookingsTitle);
+            bookingsHeaderTexts.add(Box.createVerticalStrut(2));
+            bookingsHeaderTexts.add(lblBookingsSub);
+            bookingsHeader.add(bookingsHeaderTexts, BorderLayout.WEST);
+
+            JButton btnManageRooms = new JButton("Kelola Reservasi");
+            DesignSystem.applySecondaryButton(btnManageRooms);
+            btnManageRooms.setFont(DesignSystem.bodyFont(12f, Font.BOLD));
+            btnManageRooms.addActionListener(e -> navigateTo("Room", null));
+            JPanel manageWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            manageWrap.setOpaque(false);
+            manageWrap.add(btnManageRooms);
+            bookingsHeader.add(manageWrap, BorderLayout.EAST);
+
+            bookingsContentPanel = new JPanel(new BorderLayout());
+            bookingsContentPanel.setOpaque(false);
+            renderBookingsList(java.util.Collections.emptyList());
+
+            bookingsCard.add(bookingsHeader, BorderLayout.NORTH);
+            bookingsCard.add(bookingsContentPanel, BorderLayout.CENTER);
+
+            JPanel bookingsWrap = new JPanel(new BorderLayout()) {
+                @Override
+                public Dimension getMaximumSize() {
+                    return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                }
+            };
+            bookingsWrap.setOpaque(false);
+            bookingsWrap.setAlignmentX(Component.LEFT_ALIGNMENT);
+            bookingsWrap.add(bookingsCard, BorderLayout.CENTER);
+
+            dashPanel.add(bookingsWrap);
+            dashPanel.add(Box.createVerticalStrut(22));
+
+            // 4. Flat Service Info Section directly on surface (no card wrapper, no nested tile cards)
+            JPanel infoSection = new JPanel(new BorderLayout(0, 12)) {
+                @Override
+                public Dimension getMaximumSize() {
+                    return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                }
+            };
+            infoSection.setOpaque(false);
+            infoSection.setAlignmentX(Component.LEFT_ALIGNMENT);
+            infoSection.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(1, 0, 0, 0, DesignSystem.SURFACE_CONTAINER_HIGH),
+                    BorderFactory.createEmptyBorder(18, 2, 4, 2)
             ));
 
-            JLabel lblTitle = new JLabel(title);
-            lblTitle.setFont(DesignSystem.bodyFont(13f, Font.PLAIN));
-            lblTitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
-            card.add(lblTitle, BorderLayout.NORTH);
+            JLabel lblInfoTitle = new JLabel("INFORMASI LAYANAN & KETENTUAN PENGUNJUNG");
+            lblInfoTitle.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+            lblInfoTitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            infoSection.add(lblInfoTitle, BorderLayout.NORTH);
 
-            return card;
+            JPanel infoGrid = new JPanel(new GridLayout(2, 2, 32, 14));
+            infoGrid.setOpaque(false);
+            infoGrid.add(createFlatInfoItem(
+                    "Keanggotaan Gratis Seumur Hidup",
+                    "Kartu anggota digital (QR) aktif selamanya tanpa biaya perpanjangan atau masa kedaluwarsa."
+            ));
+            infoGrid.add(createFlatInfoItem(
+                    "Scan Kedatangan (Check-In)",
+                    "Tunjukkan QR di pojok kanan atas atau menu ID Card Digital di layar Scan Pengunjung setiap kali tiba."
+            ));
+            infoGrid.add(createFlatInfoItem(
+                    "Layanan Baca di Tempat (Open Access)",
+                    "Pengunjung bebas mencari dan membaca seluruh koleksi di area perpustakaan tanpa peminjaman ke luar."
+            ));
+            infoGrid.add(createFlatInfoItem(
+                    "Wi-Fi Gratis & Ruang Diskusi",
+                    "Tersedia akses Wi-Fi gratis serta Ruang Diskusi berkapasitas 8 orang (maks. 3 jam per sesi)."
+            ));
+            infoSection.add(infoGrid, BorderLayout.CENTER);
+
+            dashPanel.add(infoSection);
+
+            JScrollPane scrollPane = new JScrollPane(dashPanel);
+            scrollPane.setBorder(BorderFactory.createEmptyBorder());
+            scrollPane.getVerticalScrollBar().setUnitIncrement(16);
+            scrollPane.setBackground(DesignSystem.SURFACE);
+            scrollPane.getViewport().setBackground(DesignSystem.SURFACE);
+            add(scrollPane, BorderLayout.CENTER);
+        }
+
+        private JPanel createSummarySegment(String label, JLabel valueLabel, JLabel subLabel, boolean rightDivider) {
+            JPanel seg = new JPanel(new BorderLayout(0, 4));
+            seg.setOpaque(false);
+            seg.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 0, rightDivider ? 1 : 0, DesignSystem.SURFACE_CONTAINER_HIGH),
+                    BorderFactory.createEmptyBorder(2, 22, 2, 22)
+            ));
+
+            JLabel lblTitle = new JLabel(label);
+            lblTitle.setFont(DesignSystem.bodyFont(10.5f, Font.BOLD));
+            lblTitle.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+
+            valueLabel.setFont(DesignSystem.displayFont(20f, Font.BOLD));
+            valueLabel.setForeground(DesignSystem.ON_SURFACE);
+
+            subLabel.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
+            subLabel.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+
+            seg.add(lblTitle, BorderLayout.NORTH);
+            seg.add(valueLabel, BorderLayout.CENTER);
+            seg.add(subLabel, BorderLayout.SOUTH);
+            return seg;
+        }
+
+        private JPanel createFlatInfoItem(String title, String description) {
+            JPanel item = new JPanel(new BorderLayout(0, 3));
+            item.setOpaque(false);
+
+            JLabel lblTitle = new JLabel("•  " + title);
+            lblTitle.setFont(DesignSystem.bodyFont(12.5f, Font.BOLD));
+            lblTitle.setForeground(DesignSystem.ON_SURFACE);
+
+            JLabel lblDesc = new JLabel("<html>" + description + "</html>");
+            lblDesc.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
+            lblDesc.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+            lblDesc.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
+
+            item.add(lblTitle, BorderLayout.NORTH);
+            item.add(lblDesc, BorderLayout.CENTER);
+            return item;
+        }
+
+        private void navigateTo(String tabName, Runnable fallback) {
+            if (navigateTabAction != null) {
+                navigateTabAction.accept(tabName);
+            } else if (fallback != null) {
+                fallback.run();
+            }
+        }
+
+        private void copyMemberCodeInline() {
+            if (user == null || user.getMemberCode() == null || user.getMemberCode().isBlank()) {
+                return;
+            }
+            String code = user.getMemberCode().trim();
+            java.awt.datatransfer.StringSelection selection = new java.awt.datatransfer.StringSelection(code);
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
+            if (btnCopyCode != null) {
+                btnCopyCode.setText("Tersalin: " + code);
+                if (copyFeedbackTimer != null) {
+                    copyFeedbackTimer.stop();
+                }
+                copyFeedbackTimer = new Timer(2200, e -> btnCopyCode.setText("Salin Kode"));
+                copyFeedbackTimer.setRepeats(false);
+                copyFeedbackTimer.start();
+            }
+        }
+
+        private void renderBookingsList(List<com.kelompok1.model.RoomBooking> bookings) {
+            bookingsContentPanel.removeAll();
+            if (bookings == null || bookings.isEmpty()) {
+                JPanel emptyBox = new JPanel(new GridBagLayout());
+                emptyBox.setOpaque(false);
+                emptyBox.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(1, 0, 0, 0, DesignSystem.SURFACE_CONTAINER_HIGH),
+                        BorderFactory.createEmptyBorder(24, 16, 16, 16)
+                ));
+
+                JPanel stack = new JPanel();
+                stack.setLayout(new BoxLayout(stack, BoxLayout.Y_AXIS));
+                stack.setOpaque(false);
+
+                JLabel lblEmptyTitle = new JLabel("Belum ada reservasi ruang diskusi", SwingConstants.CENTER);
+                lblEmptyTitle.setFont(DesignSystem.bodyFont(13.5f, Font.BOLD));
+                lblEmptyTitle.setForeground(DesignSystem.ON_SURFACE);
+                lblEmptyTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+                JLabel lblEmptySub = new JLabel("Pesan ruang diskusi berkapasitas 8 orang secara gratis untuk rapat atau belajar kelompok.", SwingConstants.CENTER);
+                lblEmptySub.setFont(DesignSystem.bodyFont(12f, Font.PLAIN));
+                lblEmptySub.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+                lblEmptySub.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+                JButton btnCreate = new JButton("Buat Reservasi Sekarang");
+                DesignSystem.applyPrimaryButton(btnCreate);
+                btnCreate.setAlignmentX(Component.CENTER_ALIGNMENT);
+                btnCreate.addActionListener(e -> navigateTo("Room", null));
+
+                stack.add(lblEmptyTitle);
+                stack.add(Box.createVerticalStrut(4));
+                stack.add(lblEmptySub);
+                stack.add(Box.createVerticalStrut(14));
+                stack.add(btnCreate);
+
+                emptyBox.add(stack);
+                bookingsContentPanel.add(emptyBox, BorderLayout.CENTER);
+            } else {
+                JPanel listStack = new JPanel();
+                listStack.setLayout(new BoxLayout(listStack, BoxLayout.Y_AXIS));
+                listStack.setOpaque(false);
+
+                int limit = Math.min(4, bookings.size());
+                for (int i = 0; i < limit; i++) {
+                    com.kelompok1.model.RoomBooking b = bookings.get(i);
+                    listStack.add(createBookingRow(b, i == 0, i < limit - 1));
+                }
+                bookingsContentPanel.add(listStack, BorderLayout.NORTH);
+            }
+            bookingsContentPanel.revalidate();
+            bookingsContentPanel.repaint();
+        }
+
+        private JPanel createBookingRow(com.kelompok1.model.RoomBooking b, boolean topBorder, boolean bottomBorder) {
+            JPanel row = new JPanel(new BorderLayout(12, 0));
+            row.setOpaque(false);
+            row.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(topBorder ? 1 : 0, 0, bottomBorder ? 1 : 0, 0, DesignSystem.SURFACE_CONTAINER_HIGH),
+                    BorderFactory.createEmptyBorder(11, 2, 11, 2)
+            ));
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+
+            String rsvCode = com.kelompok1.service.RoomBookingService.formatReservationCode(b.getBookingId());
+            String purpose = b.getPurpose() != null && !b.getPurpose().isBlank() ? b.getPurpose() : "Diskusi Kelompok";
+            String dateStr = b.getBookingDate() != null ? b.getBookingDate() : "-";
+            String timeStr = (b.getStartTime() != null ? b.getStartTime() : "--:--")
+                    + " - " + (b.getEndTime() != null ? b.getEndTime() : "--:--");
+
+            JPanel left = new JPanel();
+            left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
+            left.setOpaque(false);
+
+            JLabel lblTop = new JLabel(rsvCode + "  •  " + dateStr + " (" + timeStr + ")");
+            lblTop.setFont(DesignSystem.bodyFont(13f, Font.BOLD));
+            lblTop.setForeground(DesignSystem.ON_SURFACE);
+
+            JLabel lblBottom = new JLabel(purpose + "  •  " + b.getParticipantCount() + " peserta");
+            lblBottom.setFont(DesignSystem.bodyFont(11.5f, Font.PLAIN));
+            lblBottom.setForeground(DesignSystem.ON_SURFACE_VARIANT);
+
+            left.add(lblTop);
+            left.add(Box.createVerticalStrut(2));
+            left.add(lblBottom);
+
+            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+            right.setOpaque(false);
+
+            String statusIndo = com.kelompok1.service.RoomBookingService.formatStatusIndo(b.getStatus());
+            JLabel badge = createStatusBadge(b.getStatus(), statusIndo);
+            right.add(badge);
+
+            if ("Booked".equalsIgnoreCase(b.getStatus()) || "In Use".equalsIgnoreCase(b.getStatus())) {
+                JButton btnPass = new JButton("QR");
+                DesignSystem.applySecondaryButton(btnPass);
+                btnPass.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+                btnPass.putClientProperty(FlatClientProperties.STYLE,
+                        "background: #ffffff; foreground: #191c1e; borderColor: #e4beba; borderWidth: 1; " +
+                        "focusWidth: 0; innerFocusWidth: 0; arc: 8; margin: 4, 10, 4, 10; font: bold");
+                btnPass.addActionListener(e -> QrCodeHelper.showReservationPassDialog(MemberHomePanel.this, b));
+                right.add(btnPass);
+            }
+
+            row.add(left, BorderLayout.CENTER);
+            row.add(right, BorderLayout.EAST);
+            return row;
+        }
+
+        private JLabel createStatusBadge(String rawStatus, String label) {
+            final Color bg;
+            final Color fg;
+            if ("In Use".equalsIgnoreCase(rawStatus)) {
+                bg = new Color(0xe6f4ea);
+                fg = DesignSystem.SUCCESS;
+            } else if ("Booked".equalsIgnoreCase(rawStatus)) {
+                bg = new Color(0xe8eaf6);
+                fg = DesignSystem.TERTIARY;
+            } else if ("Cancelled".equalsIgnoreCase(rawStatus)) {
+                bg = new Color(0xfce8e6);
+                fg = DesignSystem.ERROR;
+            } else {
+                bg = DesignSystem.SURFACE_CONTAINER;
+                fg = DesignSystem.SECONDARY;
+            }
+            JLabel badge = new JLabel(label) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(bg);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+            };
+            badge.setOpaque(false);
+            badge.setFont(DesignSystem.bodyFont(11f, Font.BOLD));
+            badge.setForeground(fg);
+            badge.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+            return badge;
         }
 
         public void refreshData() {
-            cachedCardImage = renderIdCardPreview(user, homeCardPreviewLabel, 360);
-            boolean hasCard = cachedCardImage != null;
-            if (btnZoom != null) btnZoom.setEnabled(hasCard);
-            if (btnSavePng != null) btnSavePng.setEnabled(hasCard);
+            boolean hasCode = user != null && user.getMemberCode() != null && !user.getMemberCode().isBlank();
+            if (btnCopyCode != null) {
+                btnCopyCode.setEnabled(hasCode);
+            }
+            if (homeQrLabel != null) {
+                if (hasCode) {
+                    try {
+                        java.awt.image.BufferedImage qr = QrCodeHelper.generateQrImage(user.getMemberCode().trim(), 88);
+                        homeQrLabel.setText(null);
+                        homeQrLabel.setIcon(new ImageIcon(qr));
+                    } catch (Exception ex) {
+                        homeQrLabel.setIcon(null);
+                        homeQrLabel.setText("QR");
+                    }
+                } else {
+                    homeQrLabel.setIcon(null);
+                    homeQrLabel.setText("-");
+                }
+            }
+
+            if (user == null || user.getUserId() <= 0) {
+                return;
+            }
+
+            new SwingWorker<HomeLiveData, Void>() {
+                @Override
+                protected HomeLiveData doInBackground() {
+                    HomeLiveData d = new HomeLiveData();
+                    d.totalBooks = bookService.getTotalBooksCount();
+                    d.roomStatus = roomBookingService.getCurrentRoomStatus();
+                    d.myBookings = roomBookingService.getBookingsByUser(user.getUserId());
+                    return d;
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        HomeLiveData d = get();
+                        if (d.totalBooks > 0 && lblCatalogSummary != null) {
+                            lblCatalogSummary.setText(d.totalBooks + " Judul");
+                        }
+                        if (d.roomStatus != null && lblRoomStatus != null && lblRoomDetail != null) {
+                            lblRoomStatus.setText(d.roomStatus.statusText);
+                            if (d.roomStatus.occupiedNow) {
+                                lblRoomStatus.setForeground(DesignSystem.PRIMARY);
+                            } else if ("Tersedia Sekarang".equals(d.roomStatus.statusText)) {
+                                lblRoomStatus.setForeground(DesignSystem.SUCCESS);
+                            } else {
+                                lblRoomStatus.setForeground(DesignSystem.ON_SURFACE);
+                            }
+                            lblRoomDetail.setText(d.roomStatus.detailText);
+                        }
+                        if (d.myBookings != null) {
+                            int activeCount = 0;
+                            com.kelompok1.model.RoomBooking nextBooking = null;
+                            String todayStr = java.time.LocalDate.now().toString();
+                            for (com.kelompok1.model.RoomBooking b : d.myBookings) {
+                                boolean active = "Booked".equalsIgnoreCase(b.getStatus()) || "In Use".equalsIgnoreCase(b.getStatus());
+                                if (active && b.getBookingDate() != null && b.getBookingDate().compareTo(todayStr) >= 0) {
+                                    activeCount++;
+                                    nextBooking = b;
+                                }
+                            }
+                            if (lblBookingSummary != null) {
+                                lblBookingSummary.setText(activeCount + " Reservasi Aktif");
+                            }
+                            if (lblBookingSub != null) {
+                                if (nextBooking != null) {
+                                    lblBookingSub.setText("Berikutnya: " + nextBooking.getBookingDate()
+                                            + " • " + nextBooking.getStartTime() + "-" + nextBooking.getEndTime());
+                                } else {
+                                    lblBookingSub.setText("Maks. 2 reservasi aktif per anggota");
+                                }
+                            }
+                            renderBookingsList(d.myBookings);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            }.execute();
+        }
+
+        private static class HomeLiveData {
+            int totalBooks;
+            com.kelompok1.service.RoomBookingService.RoomStatusSnapshot roomStatus;
+            List<com.kelompok1.model.RoomBooking> myBookings;
+        }
+
+        private static class ScrollablePanel extends JPanel implements Scrollable {
+            @Override
+            public Dimension getPreferredScrollableViewportSize() {
+                return getPreferredSize();
+            }
+
+            @Override
+            public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+                return 16;
+            }
+
+            @Override
+            public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+                return 16;
+            }
+
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return true;
+            }
+
+            @Override
+            public boolean getScrollableTracksViewportHeight() {
+                return false;
+            }
         }
     }
 
@@ -803,9 +1267,9 @@ public class MemberDashboard extends JFrame {
         public SearchCatalogPanel() {
             this.bookService = new BookService();
 
-            setLayout(new BorderLayout());
+            setLayout(new BorderLayout(0, 16));
             setBackground(UIManager.getColor("Panel.background"));
-            setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
+            setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
 
             initPanel();
         }
