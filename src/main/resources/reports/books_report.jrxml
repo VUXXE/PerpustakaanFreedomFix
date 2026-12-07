@@ -96,89 +96,96 @@
     </title>
 
     <columnHeader>
-        <band height="30" splitType="Stretch">
-            <line>
-                <reportElement positionType="FixRelativeToBottom" x="0" y="25" width="555" height="1" forecolor="#86000D"/>
-                <graphicElement><pen lineWidth="1.5"/></graphicElement>
-            </line>
+        <band height="28" splitType="Stretch">
             <staticText>
-                <reportElement x="0" y="0" width="35" height="20"/>
-                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="0" y="0" width="28" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[ID]]></text>
             </staticText>
             <staticText>
-                <reportElement x="35" y="0" width="95" height="20"/>
-                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="28" y="0" width="95" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[ISBN]]></text>
             </staticText>
             <staticText>
-                <reportElement x="130" y="0" width="180" height="20"/>
-                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="123" y="0" width="175" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Judul Buku]]></text>
             </staticText>
             <staticText>
-                <reportElement x="310" y="0" width="105" height="20"/>
-                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="298" y="0" width="107" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Penulis]]></text>
             </staticText>
             <staticText>
-                <reportElement x="415" y="0" width="80" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="405" y="0" width="86" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="4" rightPadding="4"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Penerbit]]></text>
             </staticText>
             <staticText>
-                <reportElement x="495" y="0" width="30" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="491" y="0" width="32" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="3" rightPadding="3"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Tot]]></text>
             </staticText>
             <staticText>
-                <reportElement x="525" y="0" width="30" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="523" y="0" width="32" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="3" rightPadding="3"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
                 <text><![CDATA[Avail]]></text>
             </staticText>
         </band>
     </columnHeader>
 
     <detail>
-        <band height="25" splitType="Stretch">
+        <band height="22" splitType="Prevent">
             <textField>
-                <reportElement x="0" y="2" width="35" height="20"/>
-                <textElement verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="28" height="22"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{book_id}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="35" y="2" width="95" height="20"/>
-                <textElement verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="28" y="0" width="95" height="22"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement verticalAlignment="Middle"><font size="8.5"/></textElement>
                 <textFieldExpression><![CDATA[$F{isbn} == null || $F{isbn}.isEmpty() ? "-" : $F{isbn}]]></textFieldExpression>
             </textField>
             <textField textAdjust="StretchHeight">
-                <reportElement x="130" y="2" width="180" height="20"/>
-                <textElement verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="123" y="0" width="175" height="22"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{title}]]></textFieldExpression>
             </textField>
             <textField textAdjust="StretchHeight">
-                <reportElement x="310" y="2" width="105" height="20"/>
-                <textElement verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="298" y="0" width="107" height="22"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{author} == null || $F{author}.isEmpty() ? "-" : $F{author}]]></textFieldExpression>
             </textField>
             <textField textAdjust="StretchHeight">
-                <reportElement x="415" y="2" width="80" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="405" y="0" width="86" height="22"/>
+                <box leftPadding="4" rightPadding="4" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{publisher} == null || $F{publisher}.isEmpty() ? "-" : $F{publisher}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="495" y="2" width="30" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="491" y="0" width="32" height="22"/>
+                <box leftPadding="3" rightPadding="3" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{total_copies}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="525" y="2" width="30" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="523" y="0" width="32" height="22"/>
+                <box leftPadding="3" rightPadding="3" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
                 <textFieldExpression><![CDATA[$F{available_copies}]]></textFieldExpression>
             </textField>
-            <line>
-                <reportElement positionType="FixRelativeToBottom" x="0" y="24" width="555" height="1" forecolor="#ECEEF0"/>
-            </line>
         </band>
     </detail>
 

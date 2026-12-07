@@ -111,49 +111,48 @@
     </title>
 
     <columnHeader>
-        <band height="30" splitType="Stretch">
-            <line>
-                <reportElement positionType="FixRelativeToBottom" x="0" y="25" width="555" height="1" forecolor="#86000D"/>
-                <graphicElement><pen lineWidth="1.5"/></graphicElement>
-            </line>
+        <band height="28" splitType="Stretch">
             <staticText>
-                <reportElement x="0" y="0" width="235" height="20"/>
-                <textElement verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="0" y="0" width="275" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="6" rightPadding="6"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement verticalAlignment="Middle"><font size="9.5" isBold="true"/></textElement>
                 <text><![CDATA[Kategori / Latar Belakang Pengunjung]]></text>
             </staticText>
             <staticText>
-                <reportElement x="235" y="0" width="160" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="275" y="0" width="140" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="6" rightPadding="6"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="9.5" isBold="true"/></textElement>
                 <text><![CDATA[Jumlah Kunjungan]]></text>
             </staticText>
             <staticText>
-                <reportElement x="395" y="0" width="160" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"><font isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="415" y="0" width="140" height="28" backcolor="#FFF1F2"/>
+                <box leftPadding="6" rightPadding="6"><pen lineWidth="0.75" lineColor="#86000D"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="9.5" isBold="true"/></textElement>
                 <text><![CDATA[Persentase (%)]]></text>
             </staticText>
         </band>
     </columnHeader>
 
     <detail>
-        <band height="25" splitType="Stretch">
+        <band height="24" splitType="Prevent">
             <textField>
-                <reportElement x="0" y="2" width="235" height="20"/>
-                <textElement verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="275" height="24"/>
+                <box leftPadding="6" rightPadding="6" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement verticalAlignment="Middle"><font size="9.5"/></textElement>
                 <textFieldExpression><![CDATA[$F{visitor_category}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="235" y="2" width="160" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="275" y="0" width="140" height="24"/>
+                <box leftPadding="6" rightPadding="6" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="9.5"/></textElement>
                 <textFieldExpression><![CDATA[$F{total_visits} + " kunjungan"]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="395" y="2" width="160" height="20"/>
-                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <reportElement stretchType="RelativeToBandHeight" x="415" y="0" width="140" height="24"/>
+                <box leftPadding="6" rightPadding="6" topPadding="3" bottomPadding="3"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="9.5"/></textElement>
                 <textFieldExpression><![CDATA[String.format("%.2f%%", $F{percentage})]]></textFieldExpression>
             </textField>
-            <line>
-                <reportElement positionType="FixRelativeToBottom" x="0" y="24" width="555" height="1" forecolor="#ECEEF0"/>
-            </line>
         </band>
     </detail>
 
