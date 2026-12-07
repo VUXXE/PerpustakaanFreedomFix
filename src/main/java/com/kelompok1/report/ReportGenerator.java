@@ -117,7 +117,7 @@ public class ReportGenerator {
         parameters.put("chartImage", chartImg);
     }
 
-    public static final String DEFAULT_ADMIN_NAME = "Administrator";
+    public static final String DEFAULT_ADMIN_NAME = "____________________";
     public static final String DEFAULT_MANAGER_NAME = "Eru Gunawan";
 
     private static Map<String, Object> prepareParameters(String jrxmlPath, Map<String, Object> parameters) {
