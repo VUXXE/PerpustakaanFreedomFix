@@ -59,15 +59,14 @@ public class ReportGenerator {
         if (jrxmlPath == null || !jrxmlPath.contains("visitors_report") || parameters.containsKey("chartImage")) {
             return;
         }
-        LocalDate now = LocalDate.now();
-        int month = parameters.get("report_month") instanceof Number
-                ? ((Number) parameters.get("report_month")).intValue() : now.getMonthValue();
-        int year = parameters.get("report_year") instanceof Number
-                ? ((Number) parameters.get("report_year")).intValue() : now.getYear();
-        String monthLabel = parameters.get("month_label") != null
-                ? parameters.get("month_label").toString() : (month + " " + year);
+        ReportPeriod period = ReportPeriod.fromParameters(parameters);
+        String periodLabel = parameters.get("period_label") != null
+                ? parameters.get("period_label").toString()
+                : (parameters.get("month_label") != null
+                        ? parameters.get("month_label").toString()
+                        : period.getDisplayLabel());
 
-        Map<String, Integer> breakdown = new VisitService().getMonthlyCategoryBreakdown(month, year);
+        Map<String, Integer> breakdown = new VisitService().getCategoryBreakdown(period);
         DefaultPieDataset<String> dataset = new DefaultPieDataset<>();
         for (Map.Entry<String, Integer> entry : breakdown.entrySet()) {
             if (entry.getValue() > 0) {
@@ -76,7 +75,7 @@ public class ReportGenerator {
         }
 
         JFreeChart chart = ChartFactory.createPieChart(
-                "Grafik Persentase Latar Belakang Pengunjung (" + monthLabel + ")",
+                "Grafik Persentase Latar Belakang Pengunjung (" + periodLabel + ")",
                 dataset, true, false, false
         );
         chart.setBackgroundPaint(Color.WHITE);
@@ -97,7 +96,7 @@ public class ReportGenerator {
         plot.setLabelGenerator(new StandardPieSectionLabelGenerator(
                 "{0}: {1} ({2})", new DecimalFormat("0"), new DecimalFormat("0.0%")
         ));
-        plot.setNoDataMessage("Belum ada data kunjungan pada bulan ini.");
+        plot.setNoDataMessage("Belum ada data kunjungan pada periode ini.");
         plot.setNoDataMessageFont(DesignSystem.bodyFont(14f, Font.ITALIC));
         plot.setNoDataMessagePaint(DesignSystem.ON_SURFACE_VARIANT);
 
@@ -118,19 +117,31 @@ public class ReportGenerator {
         parameters.put("chartImage", chartImg);
     }
 
+    public static final String DEFAULT_ADMIN_NAME = "____________________";
+    public static final String DEFAULT_MANAGER_NAME = "Eru Gunawan";
+
+    private static Map<String, Object> prepareParameters(String jrxmlPath, Map<String, Object> parameters) {
+        Map<String, Object> prepared = parameters != null ? parameters : new HashMap<>();
+        prepared.put("logoPath", resolveLogoPath());
+        Object adminName = prepared.get("admin_name");
+        if (adminName == null || adminName.toString().isBlank()) {
+            prepared.put("admin_name", DEFAULT_ADMIN_NAME);
+        }
+        Object managerName = prepared.get("manager_name");
+        if (managerName == null || managerName.toString().isBlank()) {
+            prepared.put("manager_name", DEFAULT_MANAGER_NAME);
+        }
+        attachVisitorChartIfNeeded(jrxmlPath, prepared);
+        return prepared;
+    }
+
     /**
      * Helper to generate a report from a JRXML file and export to PDF.
      * Returns true if successful, false otherwise.
      */
     public static boolean generateReport(String jrxmlPath, String outputPdfPath, Map<String, Object> parameters) {
         try (Connection conn = DatabaseHelper.getConnection()) {
-            
-            // Add logo path dynamically
-            if (parameters == null) {
-                parameters = new java.util.HashMap<>();
-            }
-            parameters.put("logoPath", resolveLogoPath());
-            attachVisitorChartIfNeeded(jrxmlPath, parameters);
+            parameters = prepareParameters(jrxmlPath, parameters);
 
             // 1. Load the design
             InputStream is = ReportGenerator.class.getResourceAsStream(jrxmlPath);
@@ -163,12 +174,7 @@ public class ReportGenerator {
      */
     public static void showReportViewer(String jrxmlPath, Map<String, Object> parameters) {
         try (Connection conn = DatabaseHelper.getConnection()) {
-            // Add logo path dynamically
-            if (parameters == null) {
-                parameters = new java.util.HashMap<>();
-            }
-            parameters.put("logoPath", resolveLogoPath());
-            attachVisitorChartIfNeeded(jrxmlPath, parameters);
+            parameters = prepareParameters(jrxmlPath, parameters);
 
             // 1. Load the design
             InputStream is = ReportGenerator.class.getResourceAsStream(jrxmlPath);
