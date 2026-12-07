@@ -3,6 +3,7 @@ package com.kelompok1;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.kelompok1.config.DatabaseHelper;
 import com.kelompok1.ui.LoginView;
+import com.kelompok1.util.DataPopulator;
 import com.kelompok1.util.DesignSystem;
 
 import javax.swing.*;
@@ -32,6 +33,11 @@ public class PerpustakaanFreedom {
         while (true) {
             try {
                 DatabaseHelper.initializeDatabase();
+                try {
+                    DataPopulator.ensureStartupSyntheticData();
+                } catch (Exception seedEx) {
+                    System.err.println("Warning: synthetic startup seeding failed: " + seedEx.getMessage());
+                }
                 return true;
             } catch (Exception ex) {
                 ex.printStackTrace();
