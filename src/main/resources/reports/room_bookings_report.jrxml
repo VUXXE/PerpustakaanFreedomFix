@@ -11,6 +11,21 @@
     <parameter name="status_filter" class="java.lang.String">
         <defaultValueExpression><![CDATA["All"]]></defaultValueExpression>
     </parameter>
+    <parameter name="period_type" class="java.lang.String">
+        <defaultValueExpression><![CDATA["ALL"]]></defaultValueExpression>
+    </parameter>
+    <parameter name="report_date" class="java.lang.String">
+        <defaultValueExpression><![CDATA["2026-01-01"]]></defaultValueExpression>
+    </parameter>
+    <parameter name="report_month" class="java.lang.Integer">
+        <defaultValueExpression><![CDATA[1]]></defaultValueExpression>
+    </parameter>
+    <parameter name="report_year" class="java.lang.Integer">
+        <defaultValueExpression><![CDATA[2026]]></defaultValueExpression>
+    </parameter>
+    <parameter name="period_label" class="java.lang.String">
+        <defaultValueExpression><![CDATA["Semua Waktu"]]></defaultValueExpression>
+    </parameter>
 
     <queryString>
         <![CDATA[
@@ -25,7 +40,13 @@
                rb.status
         FROM room_bookings rb
         JOIN users u ON rb.user_id = u.user_id
-        WHERE $P{status_filter} = 'All' OR rb.status = $P{status_filter}
+        WHERE ($P{status_filter} = 'All' OR rb.status = $P{status_filter})
+          AND (
+              $P{period_type} = 'ALL'
+              OR ($P{period_type} = 'DAY' AND rb.booking_date = CAST($P{report_date} AS DATE))
+              OR ($P{period_type} = 'MONTH' AND MONTH(rb.booking_date) = $P{report_month} AND YEAR(rb.booking_date) = $P{report_year})
+              OR ($P{period_type} = 'YEAR' AND YEAR(rb.booking_date) = $P{report_year})
+          )
         ORDER BY rb.booking_date DESC, rb.start_time DESC, rb.booking_id DESC
         ]]>
     </queryString>
@@ -55,19 +76,24 @@
                 <imageExpression><![CDATA[$P{logoPath}]]></imageExpression>
             </image>
             <staticText>
-                <reportElement x="75" y="10" width="330" height="28" forecolor="#FFFFFF"/>
-                <textElement verticalAlignment="Middle"><font size="18" isBold="true"/></textElement>
+                <reportElement x="75" y="8" width="465" height="26" forecolor="#FFFFFF"/>
+                <textElement verticalAlignment="Middle"><font size="17" isBold="true"/></textElement>
                 <text><![CDATA[LAPORAN PENGGUNAAN RUANG DISKUSI]]></text>
             </staticText>
             <staticText>
-                <reportElement x="75" y="40" width="290" height="20" forecolor="#ECEEF0"/>
-                <textElement verticalAlignment="Top"><font size="10" isItalic="true"/></textElement>
+                <reportElement x="75" y="36" width="250" height="16" forecolor="#ECEEF0"/>
+                <textElement verticalAlignment="Top"><font size="9" isItalic="true"/></textElement>
                 <text><![CDATA[Ruang Diskusi (Kapasitas 8 Orang) - Perpustakaan Freedom]]></text>
             </staticText>
             <textField>
-                <reportElement x="365" y="40" width="175" height="20" forecolor="#FFFFFF"/>
-                <textElement textAlignment="Right" verticalAlignment="Top"><font size="10" isBold="true"/></textElement>
+                <reportElement x="325" y="34" width="215" height="16" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Right" verticalAlignment="Top"><font size="9" isBold="true"/></textElement>
                 <textFieldExpression><![CDATA["Status: " + ($P{status_filter}.equals("All") ? "Semua" : ($P{status_filter}.equals("Booked") ? "Dipesan" : ($P{status_filter}.equals("In Use") ? "Digunakan" : ($P{status_filter}.equals("Completed") ? "Selesai" : "Dibatalkan"))))]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="325" y="50" width="215" height="16" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Right" verticalAlignment="Top"><font size="9" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Periode: " + $P{period_label}]]></textFieldExpression>
             </textField>
         </band>
     </title>

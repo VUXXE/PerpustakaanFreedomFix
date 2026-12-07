@@ -84,6 +84,7 @@ public class DatabaseHelper {
             executeIgnoreError(stmt, "ALTER TABLE users ADD COLUMN member_code VARCHAR(50) UNIQUE;");
             executeIgnoreError(stmt, "ALTER TABLE users ADD COLUMN address TEXT;");
             executeIgnoreError(stmt, "ALTER TABLE users ADD COLUMN visitor_category VARCHAR(50) NOT NULL DEFAULT 'Umum';");
+            executeIgnoreError(stmt, "ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;");
 
             // 2. BOOKS TABLE
             stmt.execute("CREATE TABLE IF NOT EXISTS books (" +
@@ -102,6 +103,7 @@ public class DatabaseHelper {
                     "available_copies INT DEFAULT 3, " +
                     "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP" +
                     ");");
+            executeIgnoreError(stmt, "ALTER TABLE books ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;");
 
             // Drop deprecated borrowing, fines, and settings tables if they exist
             stmt.execute("DROP TABLE IF EXISTS fines;");
