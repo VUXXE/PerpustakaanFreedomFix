@@ -1,6 +1,7 @@
 package com.kelompok1.ui.panel;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.kelompok1.model.User;
 import com.kelompok1.report.ReportGenerator;
 import com.kelompok1.report.ReportPeriod;
 import com.kelompok1.service.VisitService;
@@ -31,11 +32,17 @@ import java.util.Map;
 public class ReportsPanel extends JPanel {
 
     private final VisitService visitService;
+    private final User loggedInUser;
     private JPanel analyticsContentPanel;
     private JTabbedPane tabbedPane;
 
     public ReportsPanel() {
+        this(null);
+    }
+
+    public ReportsPanel(User loggedInUser) {
         this.visitService = new VisitService();
+        this.loggedInUser = loggedInUser;
         setLayout(new BorderLayout());
         setBackground(UIManager.getColor("Panel.background"));
         setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
@@ -494,7 +501,16 @@ public class ReportsPanel extends JPanel {
     //  SwingWorker Thread Helpers
     // ─────────────────────────────────────────────────────────────────────────
 
+    private void applySignerParams(Map<String, Object> params) {
+        String adminName = (loggedInUser != null && loggedInUser.getFullName() != null && !loggedInUser.getFullName().isBlank())
+                ? loggedInUser.getFullName()
+                : ReportGenerator.DEFAULT_ADMIN_NAME;
+        params.putIfAbsent("admin_name", adminName);
+        params.putIfAbsent("manager_name", ReportGenerator.DEFAULT_MANAGER_NAME);
+    }
+
     private void triggerReportViewer(String jrxmlPath, Map<String, Object> params) {
+        applySignerParams(params);
         // Show status dialog or glasspane if loading is slow
         JFrame parentFrame = (JFrame) SwingUtilities.getWindowAncestor(this);
         JDialog loadingDialog = new JDialog(parentFrame, "Menyiapkan Laporan", true);
@@ -528,6 +544,7 @@ public class ReportsPanel extends JPanel {
     }
 
     private void triggerPdfDownload(String jrxmlPath, String defaultFileName, Map<String, Object> params) {
+        applySignerParams(params);
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setDialogTitle("Simpan Laporan PDF");
         fileChooser.setSelectedFile(new File(defaultFileName));
