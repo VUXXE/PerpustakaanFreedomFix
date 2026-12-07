@@ -26,6 +26,12 @@
     <parameter name="period_label" class="java.lang.String">
         <defaultValueExpression><![CDATA["Januari 2026"]]></defaultValueExpression>
     </parameter>
+    <parameter name="admin_name" class="java.lang.String">
+        <defaultValueExpression><![CDATA["Administrator"]]></defaultValueExpression>
+    </parameter>
+    <parameter name="manager_name" class="java.lang.String">
+        <defaultValueExpression><![CDATA["Eru Gunawan"]]></defaultValueExpression>
+    </parameter>
     <parameter name="chartImage" class="java.awt.Image"/>
 
     <queryString>
@@ -91,15 +97,10 @@
                 <textElement verticalAlignment="Middle"><font size="17" isBold="true"/></textElement>
                 <textFieldExpression><![CDATA["REKAP STATISTIK KUNJUNGAN" + ("DAY".equals($P{period_type}) ? " HARIAN" : ("MONTH".equals($P{period_type}) ? " BULANAN" : ("YEAR".equals($P{period_type}) ? " TAHUNAN" : "")))]]></textFieldExpression>
             </textField>
-            <staticText>
-                <reportElement x="75" y="40" width="265" height="18" forecolor="#ECEEF0"/>
-                <textElement verticalAlignment="Top"><font size="9" isItalic="true"/></textElement>
-                <text><![CDATA[Persentase Latar Belakang Pengunjung — Perpustakaan Freedom]]></text>
-            </staticText>
             <textField>
-                <reportElement x="340" y="40" width="200" height="18" forecolor="#FFFFFF"/>
-                <textElement textAlignment="Right" verticalAlignment="Top"><font size="9" isBold="true"/></textElement>
-                <textFieldExpression><![CDATA["Periode: " + ($P{period_label} != null ? $P{period_label} : $P{month_label})]]></textFieldExpression>
+                <reportElement x="75" y="40" width="465" height="20" forecolor="#ECEEF0"/>
+                <textElement verticalAlignment="Top"><font size="11" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["DAY".equals($P{period_type}) ? ("Per Tanggal: " + ($P{period_label} != null ? $P{period_label} : $P{month_label})) : ("Periode: " + ($P{period_label} != null ? $P{period_label} : $P{month_label}))]]></textFieldExpression>
             </textField>
         </band>
     </title>
@@ -177,7 +178,7 @@
     </pageFooter>
 
     <summary>
-        <band height="340" splitType="Stretch">
+        <band height="366" splitType="Stretch">
             <textField>
                 <reportElement x="0" y="10" width="555" height="24"/>
                 <textElement textAlignment="Right" verticalAlignment="Middle">
@@ -191,20 +192,49 @@
                 <imageExpression><![CDATA[$P{chartImage}]]></imageExpression>
             </image>
 
+            <staticText>
+                <reportElement x="15" y="264" width="200" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="10"/>
+                </textElement>
+                <text><![CDATA[Mengetahui,]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="15" y="280" width="200" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="10"/>
+                </textElement>
+                <text><![CDATA[Manajer Umum]]></text>
+            </staticText>
             <textField>
-                <reportElement x="355" y="262" width="200" height="20"/>
+                <reportElement x="15" y="340" width="200" height="18"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="10" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["(" + ($P{manager_name} != null && !$P{manager_name}.isBlank() ? $P{manager_name} : "Eru Gunawan") + ")"]]></textFieldExpression>
+            </textField>
+
+            <textField>
+                <reportElement x="340" y="264" width="200" height="16"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10"/>
                 </textElement>
                 <textFieldExpression><![CDATA["Jakarta, " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", new java.util.Locale("id", "ID")).format(new java.util.Date()).toLowerCase()]]></textFieldExpression>
             </textField>
             <staticText>
-                <reportElement x="355" y="315" width="200" height="20"/>
+                <reportElement x="340" y="280" width="200" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="10"/>
+                </textElement>
+                <text><![CDATA[Admin]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="340" y="340" width="200" height="18"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10" isBold="true"/>
                 </textElement>
-                <text><![CDATA[(Admin)]]></text>
-            </staticText>
+                <textFieldExpression><![CDATA["(" + ($P{admin_name} != null && !$P{admin_name}.isBlank() ? $P{admin_name} : "Administrator") + ")"]]></textFieldExpression>
+            </textField>
         </band>
     </summary>
 </jasperReport>

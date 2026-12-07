@@ -47,7 +47,7 @@ public class AdminDashboard extends JFrame {
         BooksPanel booksPanel = new BooksPanel();
         VisitsPanel visitsPanel = new VisitsPanel();
         DiscussionRoomPanel discussionRoomPanel = new DiscussionRoomPanel();
-        ReportsPanel reportsPanel = new ReportsPanel();
+        ReportsPanel reportsPanel = new ReportsPanel(loggedInUser);
 
         SidebarPanel sidebar = new SidebarPanel(loggedInUser, new SidebarListener() {
             @Override
