@@ -68,23 +68,28 @@
     </background>
 
     <title>
-        <band height="90" splitType="Stretch">
+        <band height="94" splitType="Stretch">
             <rectangle>
-                <reportElement mode="Opaque" x="0" y="0" width="555" height="70" backcolor="#86000D"/>
+                <reportElement mode="Opaque" x="0" y="0" width="555" height="78" backcolor="#86000D"/>
                 <graphicElement><pen lineWidth="0.0"/></graphicElement>
             </rectangle>
             <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle">
-                <reportElement x="15" y="10" width="50" height="50" />
+                <reportElement x="15" y="14" width="50" height="50" />
                 <imageExpression><![CDATA[$P{logoPath}]]></imageExpression>
             </image>
             <staticText>
-                <reportElement x="75" y="10" width="465" height="28" forecolor="#FFFFFF"/>
+                <reportElement x="75" y="8" width="465" height="14" forecolor="#ECEEF0"/>
+                <textElement verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <text><![CDATA[LAPORAN]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="75" y="22" width="465" height="26" forecolor="#FFFFFF"/>
                 <textElement verticalAlignment="Middle"><font size="18" isBold="true"/></textElement>
-                <text><![CDATA[LAPORAN DATA KOLEKSI BUKU]]></text>
+                <text><![CDATA[DATA KOLEKSI BUKU]]></text>
             </staticText>
             <textField>
-                <reportElement x="75" y="40" width="465" height="20" forecolor="#ECEEF0"/>
-                <textElement verticalAlignment="Top"><font size="11" isBold="true"/></textElement>
+                <reportElement x="75" y="50" width="465" height="18" forecolor="#ECEEF0"/>
+                <textElement verticalAlignment="Top"><font size="10" isBold="true"/></textElement>
                 <textFieldExpression><![CDATA["DAY".equals($P{period_type}) ? ("Per Tanggal: " + $P{period_label}) : ("Periode: " + $P{period_label})]]></textFieldExpression>
             </textField>
         </band>
@@ -202,24 +207,24 @@
         </band>
     </pageFooter>
 
-    <summary>
-        <band height="114" splitType="Stretch">
+    <lastPageFooter>
+        <band height="145" splitType="Stretch">
             <staticText>
-                <reportElement x="15" y="10" width="200" height="16"/>
+                <reportElement x="15" y="6" width="200" height="16"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10"/>
                 </textElement>
                 <text><![CDATA[Mengetahui,]]></text>
             </staticText>
             <staticText>
-                <reportElement x="15" y="26" width="200" height="16"/>
+                <reportElement x="15" y="22" width="200" height="16"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10"/>
                 </textElement>
                 <text><![CDATA[Manajer Umum]]></text>
             </staticText>
             <textField>
-                <reportElement x="15" y="86" width="200" height="18"/>
+                <reportElement x="15" y="82" width="200" height="18"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10" isBold="true"/>
                 </textElement>
@@ -227,26 +232,47 @@
             </textField>
 
             <textField>
-                <reportElement x="340" y="10" width="200" height="16"/>
+                <reportElement x="340" y="6" width="200" height="16"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10"/>
                 </textElement>
                 <textFieldExpression><![CDATA["Jakarta, " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", new java.util.Locale("id", "ID")).format(new java.util.Date()).toLowerCase()]]></textFieldExpression>
             </textField>
             <staticText>
-                <reportElement x="340" y="26" width="200" height="16"/>
+                <reportElement x="340" y="22" width="200" height="16"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10"/>
                 </textElement>
                 <text><![CDATA[Admin]]></text>
             </staticText>
             <textField>
-                <reportElement x="340" y="86" width="200" height="18"/>
+                <reportElement x="340" y="82" width="200" height="18"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10" isBold="true"/>
                 </textElement>
                 <textFieldExpression><![CDATA["(" + ($P{admin_name} != null && !$P{admin_name}.isBlank() ? $P{admin_name} : "Administrator") + ")"]]></textFieldExpression>
             </textField>
+
+            <staticText>
+                <reportElement x="0" y="120" width="190" height="20" forecolor="#5C5F61"/>
+                <textElement verticalAlignment="Middle"><font size="8"/></textElement>
+                <text><![CDATA[Perpustakaan Freedom - Laporan Sistem]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="200" y="120" width="80" height="20" forecolor="#5C5F61"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA["Halaman "+$V{PAGE_NUMBER}+" dari"]]></textFieldExpression>
+            </textField>
+            <textField evaluationTime="Report">
+                <reportElement x="280" y="120" width="60" height="20" forecolor="#5C5F61"/>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[" " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="345" y="120" width="210" height="20" forecolor="#5C5F61"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Dicetak pada: " + new java.text.SimpleDateFormat("dd MMMM yyyy HH:mm", new java.util.Locale("id", "ID")).format(new java.util.Date())]]></textFieldExpression>
+            </textField>
         </band>
-    </summary>
+    </lastPageFooter>
 </jasperReport>
