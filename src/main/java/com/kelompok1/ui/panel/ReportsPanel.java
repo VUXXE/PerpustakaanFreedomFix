@@ -502,10 +502,7 @@ public class ReportsPanel extends JPanel {
     // ─────────────────────────────────────────────────────────────────────────
 
     private void applySignerParams(Map<String, Object> params) {
-        String adminName = (loggedInUser != null && loggedInUser.getFullName() != null && !loggedInUser.getFullName().isBlank())
-                ? loggedInUser.getFullName()
-                : ReportGenerator.DEFAULT_ADMIN_NAME;
-        params.putIfAbsent("admin_name", adminName);
+        params.putIfAbsent("admin_name", ReportGenerator.DEFAULT_ADMIN_NAME);
         params.putIfAbsent("manager_name", ReportGenerator.DEFAULT_MANAGER_NAME);
     }
 

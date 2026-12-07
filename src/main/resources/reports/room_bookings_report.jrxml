@@ -27,7 +27,7 @@
         <defaultValueExpression><![CDATA["Semua Waktu"]]></defaultValueExpression>
     </parameter>
     <parameter name="admin_name" class="java.lang.String">
-        <defaultValueExpression><![CDATA["Administrator"]]></defaultValueExpression>
+        <defaultValueExpression><![CDATA["____________________"]]></defaultValueExpression>
     </parameter>
     <parameter name="manager_name" class="java.lang.String">
         <defaultValueExpression><![CDATA["Eru Gunawan"]]></defaultValueExpression>
@@ -264,7 +264,7 @@
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font size="10" isBold="true"/>
                 </textElement>
-                <textFieldExpression><![CDATA["(" + ($P{admin_name} != null && !$P{admin_name}.isBlank() ? $P{admin_name} : "Administrator") + ")"]]></textFieldExpression>
+                <textFieldExpression><![CDATA["(" + ($P{admin_name} != null && !$P{admin_name}.isBlank() ? $P{admin_name} : "____________________") + ")"]]></textFieldExpression>
             </textField>
 
             <staticText>
