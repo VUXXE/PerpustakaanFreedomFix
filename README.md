@@ -71,10 +71,15 @@ Aplikasi ini mencakup seluruh siklus manajemen perpustakaan, mulai dari katalog 
 
 ---
 
+## Dokumen KKP
+
+[Buka folder KKP](KKP/) atau [unduh semua berkas dalam satu ZIP](https://github.com/VUXXE/PerpustakaanFreedomFix/releases/download/v1.0.0/KKP.zip). Folder ini berisi laporan, templat, kartu bimbingan, lembar pengesahan dan penilaian, diagram, serta gambar antarmuka aplikasi.
+
 ## 📂 Struktur Proyek
 
 ```text
 PerpustakaanFreedomFix/
+├── KKP/                                  # Dokumen dan gambar Kuliah Kerja Praktek
 ├── packaging/windows/                    # Skrip pembuatan pemasang Windows dan peluncur NSIS
 ├── src/
 │   └── main/
