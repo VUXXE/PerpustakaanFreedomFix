@@ -47,9 +47,9 @@
             AND ($P{status_filter} = 'All' OR status = $P{status_filter})
             AND (
                 $P{period_type} = 'ALL'
-                OR ($P{period_type} = 'DAY' AND DATE(created_at) = CAST($P{report_date} AS DATE))
-                OR ($P{period_type} = 'MONTH' AND MONTH(created_at) = $P{report_month} AND YEAR(created_at) = $P{report_year})
-                OR ($P{period_type} = 'YEAR' AND YEAR(created_at) = $P{report_year})
+                OR ($P{period_type} = 'DAY' AND DATE(created_at) = $P{report_date})
+                OR ($P{period_type} = 'MONTH' AND SUBSTR(created_at, 1, 7) = SUBSTR($P{report_date}, 1, 7))
+                OR ($P{period_type} = 'YEAR' AND SUBSTR(created_at, 1, 4) = SUBSTR($P{report_date}, 1, 4))
             )
         ORDER BY user_id
         ]]>

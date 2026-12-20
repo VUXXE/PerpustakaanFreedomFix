@@ -5,7 +5,7 @@
 <h1 align="center">SISTEM APLIKASI ADMINISTRASI PERPUSTAKAAN FREEDOM</h1>
 
 <p align="center">
-  <strong>Sistem Manajemen Perpustakaan Terpadu Modern berbasis Java Swing & MySQL</strong><br>
+  <strong>Sistem Manajemen Perpustakaan Terpadu Modern berbasis Java Swing, SQLite & MySQL</strong><br>
   <em>Tugas Akhir Mata Kuliah Pemrograman Visual — Kelompok 1</em>
 </p>
 
@@ -108,7 +108,20 @@ PerpustakaanFreedomFix/
 
 ---
 
-## 🚀 Panduan Memulai & Instalasi
+## Windows x64 dengan SQLite
+
+1. Jalankan `PerpustakaanFreedom-Setup.exe`. Pemasang menyertakan Java 21, SQLite, dan pustaka kamera. Sediakan sekitar 500 MB ruang kosong untuk aplikasi dan cache kamera, ditambah ruang untuk data.
+2. Buka **Perpustakaan Freedom** dari desktop atau menu Start. Saat pertama kali dijalankan, aplikasi membuat database lokal dengan satu akun administrator. Masuk menggunakan `admin` dan `admin123`, lalu ubah kata sandi melalui menu Members.
+3. Setiap akun Windows memiliki database sendiri di `%LOCALAPPDATA%\PerpustakaanFreedom\perpustakaan.db`. Aplikasi tidak mengimpor data MySQL atau menambahkan data contoh secara otomatis. Untuk membuat cadangan, tutup semua jendela aplikasi lalu salin berkas database ke lokasi lain.
+4. Tutup aplikasi sebelum memperbarui atau menghapus instalasi. Database tetap tersimpan setelah aplikasi dihapus.
+
+### Membuat pemasang Windows dari Linux
+
+Gunakan Linux x86-64, Bash, JDK 21, Maven, Python 3, curl, sha256sum, ImageMagick 7, dan NSIS 3 (`makensis`). Jalankan `./packaging/windows/build.sh` dari direktori proyek. Skrip mengunduh dan memverifikasi JRE Windows x64 pada proses pertama, menjalankan pengujian Maven dengan repositori lokal, lalu membuat `target/PerpustakaanFreedom-Setup.exe` dan berkas checksum SHA-256. Pemasang belum ditandatangani secara digital.
+
+Untuk menjalankan aplikasi dengan SQLite dari kode sumber, gunakan `mvn -o "-Dfreedom.sqlite.path=$HOME/PerpustakaanFreedom/perpustakaan.db" compile exec:java`. Tanpa properti ini, aplikasi menggunakan konfigurasi MySQL di bawah.
+
+## 🚀 Pengembangan dengan MySQL atau MariaDB
 
 ### 1. Prasyarat Sistem
 Sebelum memulai, pastikan perangkat Anda telah terpasang:

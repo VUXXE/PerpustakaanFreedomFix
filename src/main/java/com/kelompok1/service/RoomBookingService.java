@@ -253,7 +253,7 @@ public class RoomBookingService {
 
         String findSql = "SELECT rb.*, u.full_name FROM room_bookings rb " +
                 "JOIN users u ON rb.user_id = u.user_id " +
-                "WHERE rb.user_id = ? AND rb.booking_date = CURDATE() AND rb.status = 'Booked' " +
+                "WHERE rb.user_id = ? AND rb.booking_date = " + DatabaseHelper.todaySql() + " AND rb.status = 'Booked' " +
                 "ORDER BY rb.start_time ASC LIMIT 1";
         String updateSql = "UPDATE room_bookings SET status = 'In Use' WHERE booking_id = ? AND status = 'Booked'";
 
@@ -285,7 +285,7 @@ public class RoomBookingService {
 
     private BookingResult checkInByReservationId(int bookingId) {
         String code = formatReservationCode(bookingId);
-        String findSql = "SELECT rb.*, u.full_name, (rb.booking_date = CURDATE()) AS is_today " +
+        String findSql = "SELECT rb.*, u.full_name, (rb.booking_date = " + DatabaseHelper.todaySql() + ") AS is_today " +
                 "FROM room_bookings rb " +
                 "JOIN users u ON rb.user_id = u.user_id " +
                 "WHERE rb.booking_id = ? LIMIT 1";
@@ -395,7 +395,7 @@ public class RoomBookingService {
                 : purpose.trim();
 
         String quotaSql = "SELECT COUNT(*) FROM room_bookings " +
-                "WHERE user_id = ? AND booking_date >= CURDATE() AND status IN ('Booked', 'In Use')";
+                "WHERE user_id = ? AND booking_date >= " + DatabaseHelper.todaySql() + " AND status IN ('Booked', 'In Use')";
 
         String conflictSql = "SELECT COUNT(*) FROM room_bookings " +
                 "WHERE booking_date = ? AND status IN ('Booked', 'In Use') " +
@@ -420,9 +420,9 @@ public class RoomBookingService {
             }
 
             try (PreparedStatement conflictStmt = conn.prepareStatement(conflictSql)) {
-                conflictStmt.setDate(1, Date.valueOf(bookingDate));
-                conflictStmt.setTime(2, Time.valueOf(endTime));
-                conflictStmt.setTime(3, Time.valueOf(startTime));
+                conflictStmt.setString(1, bookingDate.toString());
+                conflictStmt.setString(2, Time.valueOf(endTime).toString());
+                conflictStmt.setString(3, Time.valueOf(startTime).toString());
                 try (ResultSet rs = conflictStmt.executeQuery()) {
                     if (rs.next() && rs.getInt(1) > 0) {
                         return new BookingResult(false,
@@ -435,9 +435,9 @@ public class RoomBookingService {
                 pstmt.setInt(1, member.getUserId());
                 pstmt.setString(2, member.getMemberCode());
                 pstmt.setString(3, RoomBooking.DEFAULT_ROOM_NAME);
-                pstmt.setDate(4, Date.valueOf(bookingDate));
-                pstmt.setTime(5, Time.valueOf(startTime));
-                pstmt.setTime(6, Time.valueOf(endTime));
+                pstmt.setString(4, bookingDate.toString());
+                pstmt.setString(5, Time.valueOf(startTime).toString());
+                pstmt.setString(6, Time.valueOf(endTime).toString());
                 pstmt.setInt(7, participantCount);
                 pstmt.setString(8, effectivePurpose);
                 pstmt.setString(9, initialStatus);
@@ -483,7 +483,7 @@ public class RoomBookingService {
 
         try (Connection conn = DatabaseHelper.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setDate(1, Date.valueOf(date));
+            pstmt.setString(1, date.toString());
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     list.add(mapRow(rs));
@@ -500,7 +500,7 @@ public class RoomBookingService {
         String sql = "SELECT rb.*, u.full_name FROM room_bookings rb " +
                 "JOIN users u ON rb.user_id = u.user_id " +
                 "WHERE rb.user_id = ? " +
-                "ORDER BY CASE WHEN rb.status IN ('In Use', 'Booked') AND rb.booking_date >= CURDATE() THEN 0 ELSE 1 END, " +
+                "ORDER BY CASE WHEN rb.status IN ('In Use', 'Booked') AND rb.booking_date >= " + DatabaseHelper.todaySql() + " THEN 0 ELSE 1 END, " +
                 "rb.booking_date DESC, rb.start_time ASC, rb.booking_id DESC";
 
         try (Connection conn = DatabaseHelper.getConnection();
@@ -603,9 +603,9 @@ public class RoomBookingService {
         List<Object> params = new ArrayList<>();
 
         if ("Today".equalsIgnoreCase(dateFilter)) {
-            sql.append("AND rb.booking_date = CURDATE() ");
+            sql.append("AND rb.booking_date = " + DatabaseHelper.todaySql() + " ");
         } else if ("Upcoming".equalsIgnoreCase(dateFilter)) {
-            sql.append("AND rb.booking_date >= CURDATE() AND rb.status IN ('Booked', 'In Use') ");
+            sql.append("AND rb.booking_date >= " + DatabaseHelper.todaySql() + " AND rb.status IN ('Booked', 'In Use') ");
         }
 
         if (query != null && !query.isBlank()) {
@@ -648,7 +648,7 @@ public class RoomBookingService {
     }
 
     public int getActiveBookingsTodayCount() {
-        String sql = "SELECT COUNT(*) FROM room_bookings WHERE booking_date = CURDATE() AND status IN ('Booked', 'In Use')";
+        String sql = "SELECT COUNT(*) FROM room_bookings WHERE booking_date = " + DatabaseHelper.todaySql() + " AND status IN ('Booked', 'In Use')";
         try (Connection conn = DatabaseHelper.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
@@ -677,12 +677,9 @@ public class RoomBookingService {
         b.setMemberCode(rs.getString("member_code"));
         b.setBookerName(rs.getString("full_name"));
         b.setRoomName(rs.getString("room_name"));
-        Date d = rs.getDate("booking_date");
-        b.setBookingDate(d != null ? d.toString() : "");
-        Time st = rs.getTime("start_time");
-        Time et = rs.getTime("end_time");
-        b.setStartTime(st != null ? st.toLocalTime().format(TIME_FMT) : "");
-        b.setEndTime(et != null ? et.toLocalTime().format(TIME_FMT) : "");
+        b.setBookingDate(rs.getString("booking_date"));
+        b.setStartTime(LocalTime.parse(rs.getString("start_time")).format(TIME_FMT));
+        b.setEndTime(LocalTime.parse(rs.getString("end_time")).format(TIME_FMT));
         b.setParticipantCount(rs.getInt("participant_count"));
         b.setPurpose(rs.getString("purpose"));
         b.setStatus(rs.getString("status"));

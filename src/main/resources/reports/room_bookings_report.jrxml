@@ -38,9 +38,9 @@
         SELECT rb.booking_id,
                COALESCE(NULLIF(rb.member_code, ''), u.member_code, '-') AS member_code,
                COALESCE(u.full_name, '-') AS full_name,
-               DATE_FORMAT(rb.booking_date, '%Y-%m-%d') AS booking_date,
-               TIME_FORMAT(rb.start_time, '%H:%i') AS start_time,
-               TIME_FORMAT(rb.end_time, '%H:%i') AS end_time,
+               DATE(rb.booking_date) AS booking_date,
+               SUBSTR(rb.start_time, 1, 5) AS start_time,
+               SUBSTR(rb.end_time, 1, 5) AS end_time,
                rb.participant_count,
                COALESCE(NULLIF(rb.purpose, ''), '-') AS purpose,
                rb.status
@@ -49,9 +49,9 @@
         WHERE ($P{status_filter} = 'All' OR rb.status = $P{status_filter})
           AND (
               $P{period_type} = 'ALL'
-              OR ($P{period_type} = 'DAY' AND rb.booking_date = CAST($P{report_date} AS DATE))
-              OR ($P{period_type} = 'MONTH' AND MONTH(rb.booking_date) = $P{report_month} AND YEAR(rb.booking_date) = $P{report_year})
-              OR ($P{period_type} = 'YEAR' AND YEAR(rb.booking_date) = $P{report_year})
+              OR ($P{period_type} = 'DAY' AND rb.booking_date = $P{report_date})
+              OR ($P{period_type} = 'MONTH' AND SUBSTR(rb.booking_date, 1, 7) = SUBSTR($P{report_date}, 1, 7))
+              OR ($P{period_type} = 'YEAR' AND SUBSTR(rb.booking_date, 1, 4) = SUBSTR($P{report_date}, 1, 4))
           )
         ORDER BY rb.booking_date DESC, rb.start_time DESC, rb.booking_id DESC
         ]]>
