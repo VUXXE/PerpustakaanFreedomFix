@@ -17,7 +17,7 @@ echo "$sha256  $archive" | sha256sum -c -
 
 rm -rf "$stage" target/classes target/test-classes
 mkdir -p "$stage/lib"
-mvn -o -B -Djava.awt.headless=true test dependency:copy-dependencies -DincludeScope=runtime \
+mvn -B -Djava.awt.headless=true test dependency:copy-dependencies -DincludeScope=runtime \
     -DexcludeClassifiers=linux-x86_64,macosx-x86_64,macosx-arm64 \
     -DexcludeArtifactIds=mysql-connector-j,protobuf-java -DoutputDirectory="$stage/lib"
 jar --create --file "$stage/lib/freedom.jar" -C target/classes .
