@@ -12,6 +12,21 @@
         <exec.mainClass>com.kelompok1.PerpustakaanFreedom</exec.mainClass>
     </properties>
 
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.0.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>2.8</version>
+            </plugin>
+        </plugins>
+    </build>
+
     <dependencies>
         <!-- FlatLaf (UI Theme) -->
         <dependency>
@@ -25,6 +40,12 @@
             <version>3.4.1</version>
         </dependency>
         
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.50.3.0</version>
+        </dependency>
+
         <!-- MySQL JDBC -->
         <dependency>
             <groupId>com.mysql</groupId>
@@ -67,7 +88,7 @@
             <version>1.5.4</version>
         </dependency>
 
-        <!-- QR Code Scanning (ZXing) & Camera Capture (Bytedeco OpenCV, split per-OS < 100MB for offline local-repo) -->
+        <!-- QR Code Scanning (ZXing) & Camera Capture (Bytedeco OpenCV with platform-specific native libraries) -->
         <dependency>
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>

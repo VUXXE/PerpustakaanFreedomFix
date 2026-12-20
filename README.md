@@ -5,7 +5,7 @@
 <h1 align="center">SISTEM APLIKASI ADMINISTRASI PERPUSTAKAAN FREEDOM</h1>
 
 <p align="center">
-  <strong>Sistem Manajemen Perpustakaan Terpadu Modern berbasis Java Swing & MySQL</strong><br>
+  <strong>Sistem Manajemen Perpustakaan Terpadu Modern berbasis Java Swing, SQLite & MySQL</strong><br>
   <em>Tugas Akhir Mata Kuliah Pemrograman Visual — Kelompok 1</em>
 </p>
 
@@ -51,7 +51,7 @@ Aplikasi ini mencakup seluruh siklus manajemen perpustakaan, mulai dari katalog 
 * **HikariCP Connection Pool:** Manajemen koneksi database berkecepatan tinggi, tangguh, dan efisien.
 * **Keamanan Sandi BCrypt:** Password dienkripsi menggunakan hashing BCrypt (salt rounds 12).
 * **Inisialisasi Database Otomatis:** Tabel dan akun default dibuat secara otomatis saat aplikasi pertama kali dijalankan tanpa perlu impor SQL manual.
-* **Offline-Ready Maven Repository:** Dilengkapi repositori lokal `local-repo/` dengan konfigurasi `-Dmaven.repo.local=local-repo` pada `.mvn/maven.config`, memungkinkan kompilasi dan eksekusi berjalan lancar bahkan tanpa jaringan internet.
+* **Dependensi Maven** — Saat kompilasi pertama, Maven mengunduh pustaka dari Maven Central dan menyimpannya di `~/.m2/repository` secara default. Pemasang Windows sudah menyertakan pustaka yang dibutuhkan untuk menjalankan aplikasi secara offline.
 
 ---
 
@@ -75,9 +75,7 @@ Aplikasi ini mencakup seluruh siklus manajemen perpustakaan, mulai dari katalog 
 
 ```text
 PerpustakaanFreedomFix/
-├── .mvn/
-│   └── maven.config                      # Konfigurasi repositori lokal Maven (-Dmaven.repo.local)
-├── local-repo/                           # Paket JAR dependensi Maven offline
+├── packaging/windows/                    # Skrip pembuatan pemasang Windows dan peluncur NSIS
 ├── src/
 │   └── main/
 │       ├── java/com/kelompok1/
@@ -108,7 +106,24 @@ PerpustakaanFreedomFix/
 
 ---
 
-## 🚀 Panduan Memulai & Instalasi
+## Windows x64 dengan SQLite
+
+1. Unduh [PerpustakaanFreedom-Setup.exe dari GitHub Releases](https://github.com/VUXXE/PerpustakaanFreedomFix/releases/latest/download/PerpustakaanFreedom-Setup.exe) dan jalankan berkas tersebut. Pemasang menyertakan Java 21, SQLite, dan pustaka kamera. Sediakan sekitar 500 MB ruang kosong untuk aplikasi dan cache kamera, ditambah ruang untuk data.
+2. Buka **Perpustakaan Freedom** dari desktop atau menu Start. Saat pertama kali dijalankan, aplikasi membuat database lokal dengan satu akun administrator. Masuk menggunakan `admin` dan `admin123`, lalu ubah kata sandi melalui menu Members.
+3. Setiap akun Windows memiliki database sendiri di `%LOCALAPPDATA%\PerpustakaanFreedom\perpustakaan.db`. Aplikasi tidak mengimpor data MySQL atau menambahkan data contoh secara otomatis. Untuk membuat cadangan, tutup semua jendela aplikasi lalu salin berkas database ke lokasi lain.
+4. Tutup aplikasi sebelum memperbarui atau menghapus instalasi. Database tetap tersimpan setelah aplikasi dihapus.
+
+### Membuat pemasang Windows dari Linux
+
+Gunakan Linux x86-64, Bash, JDK 21, Maven, Python 3, curl, sha256sum, ImageMagick 7, dan NSIS 3 (`makensis`). Jalankan `./packaging/windows/build.sh` dari direktori proyek. Skrip mengunduh dan memverifikasi JRE Windows x64 pada proses pertama, mengunduh dependensi yang belum tersedia di cache Maven, menjalankan pengujian, lalu membuat `target/PerpustakaanFreedom-Setup.exe` dan berkas checksum SHA-256. Pemasang belum ditandatangani secara digital.
+
+Untuk menjalankan aplikasi dengan SQLite dari kode sumber, gunakan `mvn "-Dfreedom.sqlite.path=$HOME/PerpustakaanFreedom/perpustakaan.db" compile exec:java`. Tanpa properti ini, aplikasi menggunakan konfigurasi MySQL di bawah.
+
+### Distribusi versi Windows
+
+Unggah `PerpustakaanFreedom-Setup.exe` dan `PerpustakaanFreedom-Setup.exe.sha256` dari `target/` sebagai aset [GitHub Releases](https://github.com/VUXXE/PerpustakaanFreedomFix/releases). Pertahankan nama berkas agar tautan unduhan versi terbaru tetap berfungsi. Simpan hasil kompilasi, cache Maven, dan database lokal di luar Git.
+
+## 🚀 Pengembangan dengan MySQL atau MariaDB
 
 ### 1. Prasyarat Sistem
 Sebelum memulai, pastikan perangkat Anda telah terpasang:

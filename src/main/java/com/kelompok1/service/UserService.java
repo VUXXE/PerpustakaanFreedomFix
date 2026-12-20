@@ -244,7 +244,8 @@ public class UserService {
     }
 
     public int getNewMembersCount() {
-        String sql = "SELECT COUNT(*) FROM users WHERE role = 'Member' AND created_at >= CURRENT_DATE - INTERVAL 30 DAY";
+        String sql = "SELECT COUNT(*) FROM users WHERE role = 'Member' AND created_at >= " +
+                (DatabaseHelper.isSQLite() ? "date('now', 'localtime', '-30 days')" : "CURRENT_DATE - INTERVAL 30 DAY");
         try (Connection conn = DatabaseHelper.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {

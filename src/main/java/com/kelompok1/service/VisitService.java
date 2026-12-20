@@ -96,8 +96,8 @@ public class VisitService {
             pstmt.setInt(1, user.getUserId());
             pstmt.setString(2, user.getMemberCode());
             pstmt.setString(3, effectiveCategory);
-            pstmt.setDate(4, Date.valueOf(today));
-            pstmt.setTime(5, Time.valueOf(now));
+            pstmt.setString(4, today.toString());
+            pstmt.setString(5, Time.valueOf(now).toString());
 
             int affected = pstmt.executeUpdate();
             if (affected > 0) {
@@ -217,7 +217,7 @@ public class VisitService {
     }
 
     public int getTodayVisitsCount() {
-        String sql = "SELECT COUNT(*) FROM visits WHERE visit_date = CURDATE()";
+        String sql = "SELECT COUNT(*) FROM visits WHERE visit_date = " + DatabaseHelper.todaySql();
         try (Connection conn = DatabaseHelper.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
@@ -229,7 +229,7 @@ public class VisitService {
     }
 
     public int getMonthVisitsCount(int month, int year) {
-        String sql = "SELECT COUNT(*) FROM visits WHERE MONTH(visit_date) = ? AND YEAR(visit_date) = ?";
+        String sql = "SELECT COUNT(*) FROM visits WHERE CAST(SUBSTR(visit_date, 6, 2) AS SIGNED) = ? AND CAST(SUBSTR(visit_date, 1, 4) AS SIGNED) = ?";
         try (Connection conn = DatabaseHelper.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, month);
@@ -245,7 +245,7 @@ public class VisitService {
 
     public String getTopCategoryToday() {
         String sql = "SELECT visitor_category, COUNT(*) AS cnt FROM visits " +
-                     "WHERE visit_date = CURDATE() GROUP BY visitor_category ORDER BY cnt DESC LIMIT 1";
+                     "WHERE visit_date = " + DatabaseHelper.todaySql() + " GROUP BY visitor_category ORDER BY cnt DESC LIMIT 1";
         try (Connection conn = DatabaseHelper.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
@@ -280,8 +280,8 @@ public class VisitService {
         StringBuilder sql = new StringBuilder("SELECT visitor_category, COUNT(*) AS cnt FROM visits ");
         switch (effective.getType()) {
             case DAY -> sql.append("WHERE visit_date = ? ");
-            case MONTH -> sql.append("WHERE MONTH(visit_date) = ? AND YEAR(visit_date) = ? ");
-            case YEAR -> sql.append("WHERE YEAR(visit_date) = ? ");
+            case MONTH -> sql.append("WHERE CAST(SUBSTR(visit_date, 6, 2) AS SIGNED) = ? AND CAST(SUBSTR(visit_date, 1, 4) AS SIGNED) = ? ");
+            case YEAR -> sql.append("WHERE CAST(SUBSTR(visit_date, 1, 4) AS SIGNED) = ? ");
             case ALL -> { /* no date filter */ }
         }
         sql.append("GROUP BY visitor_category ORDER BY cnt DESC");
@@ -289,7 +289,7 @@ public class VisitService {
         try (Connection conn = DatabaseHelper.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
             switch (effective.getType()) {
-                case DAY -> pstmt.setDate(1, Date.valueOf(effective.getDate()));
+                case DAY -> pstmt.setString(1, effective.getDate().toString());
                 case MONTH -> {
                     pstmt.setInt(1, effective.getMonth());
                     pstmt.setInt(2, effective.getYear());
@@ -319,9 +319,9 @@ public class VisitService {
             params.add(q);
         }
         if ("Today".equals(dateFilter)) {
-            sql.append("AND v.visit_date = CURDATE() ");
+            sql.append("AND v.visit_date = " + DatabaseHelper.todaySql() + " ");
         } else if ("ThisMonth".equals(dateFilter)) {
-            sql.append("AND MONTH(v.visit_date) = MONTH(CURDATE()) AND YEAR(v.visit_date) = YEAR(CURDATE()) ");
+            sql.append("AND SUBSTR(v.visit_date, 1, 7) = SUBSTR(" + DatabaseHelper.todaySql() + ", 1, 7) ");
         }
     }
 
@@ -343,10 +343,8 @@ public class VisitService {
         v.setMemberCode(rs.getString("member_code"));
         v.setVisitorName(rs.getString("full_name"));
         v.setVisitorCategory(rs.getString("visitor_category"));
-        Date d = rs.getDate("visit_date");
-        v.setVisitDate(d != null ? d.toString() : "");
-        Time t = rs.getTime("check_in_time");
-        v.setCheckInTime(t != null ? t.toString() : "");
+        v.setVisitDate(rs.getString("visit_date"));
+        v.setCheckInTime(rs.getString("check_in_time"));
         v.setCreatedAt(rs.getString("created_at"));
         return v;
     }
