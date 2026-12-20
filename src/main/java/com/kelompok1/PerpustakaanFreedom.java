@@ -33,17 +33,22 @@ public class PerpustakaanFreedom {
         while (true) {
             try {
                 DatabaseHelper.initializeDatabase();
-                try {
-                    DataPopulator.ensureStartupSyntheticData();
-                } catch (Exception seedEx) {
-                    System.err.println("Warning: synthetic startup seeding failed: " + seedEx.getMessage());
+                if (!DatabaseHelper.isSQLite()) {
+                    try {
+                        DataPopulator.ensureStartupSyntheticData();
+                    } catch (Exception seedEx) {
+                        System.err.println("Warning: synthetic startup seeding failed: " + seedEx.getMessage());
+                    }
                 }
                 return true;
             } catch (Exception ex) {
                 ex.printStackTrace();
                 DatabaseHelper.resetDataSource();
 
-                String message = "Gagal terhubung ke database MySQL/MariaDB.\n\n"
+                String message = DatabaseHelper.isSQLite()
+                        ? "Gagal membuka database SQLite. Pastikan lokasi berikut dapat ditulis:\n"
+                        + DatabaseHelper.getConnectionSummary() + "\n\nDetail: " + ex.getMessage()
+                        : "Gagal terhubung ke database MySQL/MariaDB.\n\n"
                         + "Pastikan layanan MySQL aktif (misalnya melalui XAMPP Control Panel atau ./start-db.sh)\n"
                         + "dan database 'perpustakaan' sudah dibuat.\n\n"
                         + "Target: " + DatabaseHelper.getConnectionSummary() + "\n"

@@ -57,8 +57,8 @@ public class DesignSystem {
     // ─────────────────────────────────────────────
     // TYPOGRAPHY  (system font fallbacks)
     // ─────────────────────────────────────────────
-    private static final String DISPLAY_FAMILY = pickFont("Plus Jakarta Sans", "Calibri", "Verdana", "Dialog");
-    private static final String BODY_FAMILY    = pickFont("Inter", "Segoe UI", "Helvetica Neue", "SansSerif");
+    private static final String DISPLAY_FAMILY = pickFont("Plus Jakarta Sans", "Calibri", "Verdana", "Inter", "Tahoma", "Dialog");
+    private static final String BODY_FAMILY    = pickFont("Inter", "Segoe UI", "Helvetica Neue", "Tahoma", "SansSerif");
 
     private static String pickFont(String... candidates) {
         GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
