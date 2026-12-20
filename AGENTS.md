@@ -5,7 +5,7 @@
 
 ## KKP Report Formatting Specification (`KKP FINAL DRAFT 1`, tab `t.0`)
 
-Preserve these formatting rules when editing the live Google Doc or syncing [KKP FINAL DRAFT 1(1).docx](KKP%20FINAL%20DRAFT%201(1).docx):
+Preserve these formatting rules when editing the live Google Doc or syncing [KKP FINAL DRAFT 1(1).docx](KKP/KKP%20FINAL%20DRAFT%201%281%29.docx):
 
 ### Page Setup & Sections
 - **Paper size:** A4 (`595.28 pt × 841.89 pt` / `210 mm × 297 mm`).
